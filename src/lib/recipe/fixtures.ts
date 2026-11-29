@@ -7,7 +7,7 @@ import type { recipe } from './schema';
 
 type RecipeInput = z.input<typeof recipe>;
 
-/** Linear: every step continues the previous one. Ethan's reference example. */
+/** Linear: every step continues the previous one. The worked example in docs/recipe-format.md. */
 export const brownies: RecipeInput = {
   title: 'Brownies',
   description: 'Fudgy espresso brownies.',
