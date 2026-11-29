@@ -1,0 +1,151 @@
+---
+/**
+ * Scales every amount on the page. Quantities are marked up elsewhere with
+ * `data-scale-qty` (plus `data-qty` and `data-unit`); spoon/count `alt`
+ * measures with `data-scale-alt`, which are hidden while scaled because they
+ * can't be multiplied reliably. The yield in the facts list carries
+ * `data-scale-yield`.
+ *
+ * The page is complete without JavaScript: the control stays hidden and the
+ * amounts are the recipe's own. `?makes=<n>` in the URL scales on load, so
+ * a scaled recipe can be shared.
+ */
+import type { Recipe } from '../lib/recipe/schema';
+
+interface Props {
+  yield: Recipe['yield'];
+}
+
+const { yield: y } = Astro.props;
+const presets = [0.5, 1, 2];
+---
+
+<div
+  class="scaler"
+  data-scaler
+  data-base={y.qty}
+  data-unit={y.unit}
+  data-singular={y.singular ?? ''}
+  data-pagefind-ignore
+  hidden
+>
+  <label>
+    <span class="label">Make</span>
+    <input type="number" inputmode="decimal" min="0.1" step="any" value={y.qty} aria-describedby="scaler-unit" />
+    <span id="scaler-unit" data-scaler-unit>{y.unit}</span>
+  </label>
+  <div class="presets" role="group" aria-label="Quick scale">
+    {
+      presets.map((f) => (
+        <button type="button" data-factor={f} aria-pressed={f === 1 ? 'true' : 'false'}>
+          {f === 0.5 ? '½' : f}×
+        </button>
+      ))
+    }
+  </div>
+  <p class="status" data-scaler-status aria-live="polite"></p>
+</div>
+
+<script>
+  import { formatQty, formatYield, scaleQty } from '../lib/recipe/format';
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-scaler]')) {
+    const base = Number(root.dataset.base);
+    const unit = root.dataset.unit!;
+    const singular = root.dataset.singular || undefined;
+    const input = root.querySelector('input')!;
+    const unitLabel = root.querySelector<HTMLElement>('[data-scaler-unit]')!;
+    const status = root.querySelector<HTMLElement>('[data-scaler-status]')!;
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-factor]')];
+
+    const apply = (factor: number, { fromInput = false } = {}) => {
+      for (const el of document.querySelectorAll<HTMLElement>('[data-scale-qty]')) {
+        const qty = Number(el.dataset.qty);
+        el.textContent = formatQty({ qty, unit: el.dataset.unit as 'g' | 'each' }, factor);
+      }
+      for (const el of document.querySelectorAll<HTMLElement>('[data-scale-alt]')) {
+        el.hidden = factor !== 1;
+      }
+      const yieldText = formatYield({ qty: base, unit, singular }, factor);
+      for (const el of document.querySelectorAll<HTMLElement>('[data-scale-yield]')) {
+        el.textContent = yieldText;
+      }
+      if (!fromInput) input.value = String(scaleQty(base, factor));
+      unitLabel.textContent = yieldText.slice(yieldText.indexOf(' ') + 1);
+      for (const b of buttons) b.setAttribute('aria-pressed', String(Number(b.dataset.factor) === factor));
+      status.textContent =
+        factor === 1
+          ? ''
+          : `Amounts scaled ×${Math.round(factor * 100) / 100}. Spoon measures are hidden; times, temperatures and pan sizes are unchanged.`;
+
+      const url = new URL(location.href);
+      if (factor === 1) url.searchParams.delete('makes');
+      else url.searchParams.set('makes', String(scaleQty(base, factor)));
+      history.replaceState(null, '', url);
+    };
+
+    input.addEventListener('input', () => {
+      const makes = Number(input.value);
+      if (Number.isFinite(makes) && makes > 0) apply(makes / base, { fromInput: true });
+    });
+    for (const b of buttons) b.addEventListener('click', () => apply(Number(b.dataset.factor)));
+
+    const initial = Number(new URL(location.href).searchParams.get('makes'));
+    if (Number.isFinite(initial) && initial > 0 && initial !== base) apply(initial / base);
+    root.hidden = false;
+  }
+</script>
+
+<style>
+  .scaler {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin: 0 0 1em;
+  }
+  .scaler[hidden] {
+    display: none;
+  }
+  label {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+  }
+  .label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+  input {
+    width: 4.5em;
+    font: inherit;
+    padding: 0.2em 0.4em;
+  }
+  .presets {
+    display: flex;
+    gap: 0.3rem;
+  }
+  button {
+    font: inherit;
+    padding: 0.2em 0.7em;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    background: none;
+    cursor: pointer;
+  }
+  button[aria-pressed='true'] {
+    background: var(--text, #222);
+    color: var(--bg, #fff);
+  }
+  .status {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .status:empty {
+    display: none;
+  }
+</style>

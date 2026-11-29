@@ -11,9 +11,14 @@ collections and the recipe schema validate everything in
 `docs/recipe-format.md` (v1) at build time. The chart component exists and
 is previewed on test fixtures at `/dev/charts` (dev server only); Ethan has
 not yet reviewed it visually. Logic is unit tested with Vitest (`npm test`).
-The published site is still a single placeholder page, and `content/` is
-empty, so the build logs "No files found" warnings; those are expected. The
-next step is item 4 of the roadmap below.
+Item 4 (wiki shell) is built on branch `feat/wiki-shell` but not yet merged
+or checked against the roadmap, and its wiki logic has no tests yet. The
+first real recipe (`breads/shokupan`) and the servings scaler are on the
+same branch. `content/ingredients/` is still empty, so the build logs a "No
+files found" warning; that is expected. Next: verify item 4, then a visual
+design pass (Ethan wants the site unique, beautiful and interactive), then
+the book view. Known issue: long recipes (shokupan has 15 steps) make the
+chart wide; it scrolls sideways. Revisit in the design pass.
 
 Update this section and the roadmap as work lands.
 
@@ -100,8 +105,11 @@ recipes never live under `src/`.
    Pagefind step to the build when search lands.
 7. First real recipes from Ethan.
 
+Servings scaler: approved and built (`src/components/RecipeScaler.astro`,
+`scaleQty` / `formatYield` in `src/lib/recipe/format.ts`).
+
 Ideas already floated to Ethan (not yet approved, do not build unprompted):
-servings scaler, baker's percentages, cook mode (large type, screen wake lock,
+baker's percentages, cook mode (large type, screen wake lock,
 tick-off ingredients), print stylesheet for a real binder, per-recipe log of
 tweaks, ingredient pages as the single home for substitutions and densities.
 

@@ -71,7 +71,12 @@ export const recipe = z
     title: z.string().min(1),
     description: z.string().min(1),
     tags: z.array(kebab).default([]),
-    yield: z.strictObject({ qty: z.number().positive(), unit: z.string().min(1) }),
+    yield: z.strictObject({
+      qty: z.number().positive(),
+      unit: z.string().min(1),
+      /** Unit for exactly one, when it isn't `unit` ("loaf" for "loaves"). */
+      singular: z.string().min(1).optional(),
+    }),
     time: z.strictObject({ active: minutes, total: minutes }),
     equipment: z.array(z.string().min(1)).default([]),
     ratio_base: kebab.optional(),
