@@ -2,7 +2,7 @@
 title: Shokupan
 description: Soft, fluffy Japanese milk bread with a tangzhong, baked as rolled loaves in pullman pans.
 tags: [bread, japanese]
-yield: { qty: 2, unit: loaves, singular: loaf }
+yield: { qty: 1, unit: loaves, singular: loaf }
 time: { active: 45, total: 375 }
 equipment: [saucepan, stand mixer with dough hook, pullman loaf pan (one per loaf), rolling pin, kitchen scale]
 
@@ -10,16 +10,16 @@ prep:
   - Grease the loaf pans and a proofing bowl
 
 ingredients:
-  - { id: tz-milk, item: milk, qty: 125, unit: g }
-  - { id: tz-flour, item: bread flour, qty: 25, unit: g }
-  - { id: milk, item: whole milk, qty: 570, unit: g }
-  - { id: honey, item: honey, qty: 27, unit: g }
-  - { id: yeast, item: instant yeast, qty: 8, unit: g, alt: 2½ tsp }
-  - { id: bread-flour, item: bread flour, qty: 910, unit: g }
-  - { id: milk-powder, item: milk powder, qty: 50, unit: g }
-  - { id: sugar, item: sugar, qty: 45, unit: g }
-  - { id: salt, item: kosher salt, qty: 19, unit: g }
-  - { id: butter, item: unsalted butter, qty: 67, unit: g, note: room temperature }
+  - { id: tz-milk, item: milk, qty: 62.5, unit: g }
+  - { id: tz-flour, item: bread flour, qty: 12.5, unit: g }
+  - { id: milk, item: whole milk, qty: 285, unit: g }
+  - { id: honey, item: honey, qty: 13.5, unit: g }
+  - { id: yeast, item: instant yeast, qty: 4, unit: g, alt: 1¼ tsp }
+  - { id: bread-flour, item: bread flour, qty: 455, unit: g }
+  - { id: milk-powder, item: milk powder, qty: 25, unit: g }
+  - { id: sugar, item: sugar, qty: 22.5, unit: g }
+  - { id: salt, item: kosher salt, qty: 9.5, unit: g }
+  - { id: butter, item: unsalted butter, qty: 33.5, unit: g, note: room temperature }
 
 steps:
   - do: cook
