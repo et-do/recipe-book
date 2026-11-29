@@ -43,11 +43,17 @@ const width = 2 + chart.columns;
           const href = linkIngredient(ing);
           return (
             <tr class:list={[{ 'has-gap': row.gap > 0 }]}>
-              <td class="qty">{formatQty(ing)}</td>
+              <td class="qty" data-scale-qty={ing.qty !== null ? '' : undefined} data-qty={ing.qty} data-unit={ing.unit}>
+                {formatQty(ing)}
+              </td>
               <th class="item" scope="row">
                 {href ? <a href={href}>{ing.item}</a> : ing.item}
                 {ing.note && <span class="note">, {ing.note}</span>}
-                {ing.alt && <span class="alt">{ing.alt}</span>}
+                {ing.alt && (
+                  <span class="alt" data-scale-alt>
+                    {ing.alt}
+                  </span>
+                )}
               </th>
               {row.gap > 0 && <td class="gap" colspan={row.gap} />}
               {row.cells.map((cell) => {

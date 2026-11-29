@@ -95,7 +95,7 @@ steps:                                # chronological
 | `title`       | yes      |                                                       |
 | `description` | yes      | One line.                                             |
 | `tags`        | no       | kebab-case.                                           |
-| `yield`       | yes      | `{ qty, unit }`; `unit` is free text (pieces, jar).   |
+| `yield`       | yes      | `{ qty, unit, singular? }`; `unit` is free text (pieces, jar). `singular` is the unit for exactly one when it isn't `unit` (`unit: loaves, singular: loaf`), so the scaler can say "1 loaf". |
 | `time`        | yes      | `{ active, total }` whole minutes; total ≥ active.    |
 | `equipment`   | no       | Free text.                                            |
 | `ratio_base`  | no       | An ingredient id weighed in `g`.                      |
@@ -139,6 +139,7 @@ Step fields:
 | `do`     | yes      | The action, short: `melt`, `fold in`.                    |
 | `use`    | no       | Ingredient ids and named step results added now.         |
 | `detail` | no       | Small print under the action: time, temperature, cue.   |
+| `note`   | no       | A sentence or two for the written method: what to look for, why. Can contain `[[links]]`. Not shown in the chart. |
 | `start`  | no       | `true` begins a sub-assembly.                            |
 | `id`     | no       | Names this step's result so a later step can `use` it.  |
 
@@ -186,12 +187,16 @@ The build fails if:
 
 ## Body
 
-Plain Markdown under the frontmatter. All sections are optional; use these
-headings so the site can place them consistently:
+Plain Markdown under the frontmatter. Text before the first heading is shown
+as an introduction. All sections are optional, but only these `##` headings
+are allowed (any other fails the build), in this order:
 
 ```markdown
 ## Notes
 What matters, what to look for, what goes wrong.
+
+## Why it works
+The science, briefly.
 
 ## Substitutions
 - **Espresso** → 60 g strong coffee, or 60 g water + 3 g instant espresso.
@@ -199,9 +204,18 @@ What matters, what to look for, what goes wrong.
 ## Variations
 Changes that make it a different thing worth naming.
 
+## Storage
+How long it keeps, freezing, reheating.
+
+## Serve with
+What goes with it; `[[links]]` to other recipes.
+
 ## Log
 - 2026-11-12: 35 min was right in the glass pan.
 ```
+
+Body text and step text are not scaled, so avoid totals that depend on the
+batch size there ("4 pieces per loaf", not "8 pieces").
 
 ## Links
 
@@ -220,5 +234,7 @@ info, so recipes only carry what is specific to them.
 ## Derived on the site (never stored)
 
 - Ratios / baker's percentages from `ratio_base`.
-- Scaled quantities from `yield`.
+- Scaled quantities from `yield`: the recipe page's scaler multiplies every
+  `qty` (rounded to whole grams from 10 g, one decimal below), hides `alt`
+  measures while scaled, and keeps the choice in the URL (`?makes=1`).
 - The chart, the ingredient checklist, and the book page.

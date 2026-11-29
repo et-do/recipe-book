@@ -73,7 +73,11 @@ const additions = nodes.map((node) =>
                     {j > 0 && ', '}
                     {a.kind === 'ingredient' ? (
                       <span>
-                        {a.qty && <span class="qty">{a.qty}</span>}{' '}
+                        {a.qty && (
+                          <span class="qty" data-scale-qty data-qty={a.ing.qty} data-unit={a.ing.unit}>
+                            {a.qty}
+                          </span>
+                        )}{' '}
                         {a.href ? <a href={a.href}>{a.ing.item}</a> : a.ing.item}
                         {a.ing.note && <span class="muted"> ({a.ing.note})</span>}
                       </span>

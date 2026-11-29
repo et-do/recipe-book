@@ -2,7 +2,7 @@
 title:
 description:
 tags: []
-yield: { qty: , unit:  }
+yield: { qty: , unit:  }      # add singular: loaf when unit is loaves
 time: { active: , total:  }   # minutes
 equipment: []
 # ratio_base:                 # ingredient id that counts as 100 %

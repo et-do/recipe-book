@@ -3,7 +3,9 @@ import type { GetStaticPaths } from 'astro';
 import Base from '../../layouts/Base.astro';
 import RecipeChart from '../../components/RecipeChart.astro';
 import RecipeMethod from '../../components/RecipeMethod.astro';
+import RecipeScaler from '../../components/RecipeScaler.astro';
 import Backlinks from '../../components/Backlinks.astro';
+import { formatYield } from '../../lib/recipe/format';
 import TagList from '../../components/TagList.astro';
 import {
   backlinks,
@@ -44,7 +46,7 @@ const linked = await backlinks(entry.id);
       <h1>{r.title}</h1>
       <p class="lead">{r.description}</p>
       <dl class="facts">
-        <div><dt>Makes</dt><dd>{r.yield.qty} {r.yield.unit}</dd></div>
+        <div><dt>Makes</dt><dd data-scale-yield>{formatYield(r.yield)}</dd></div>
         <div><dt>Active</dt><dd>{formatMinutes(r.time.active)}</dd></div>
         <div><dt>Total</dt><dd>{formatMinutes(r.time.total)}</dd></div>
         {
@@ -56,6 +58,7 @@ const linked = await backlinks(entry.id);
           )
         }
       </dl>
+      <RecipeScaler yield={r.yield} />
       <TagList tags={r.tags} />
     </header>
 
