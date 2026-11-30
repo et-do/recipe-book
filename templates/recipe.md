@@ -22,6 +22,7 @@ steps:
   - do:
     use: []
     # detail:                 # time, temperature, cue
+    # minutes:                # how long it takes; needed for every step after the last ingredient
     # id:                     # name the result of a sub-assembly
     # start: true             # begin a new sub-assembly
 

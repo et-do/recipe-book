@@ -1,0 +1,196 @@
+---
+/**
+ * The ingredient list: grouped by sub-assembly (from the steps), each line
+ * tickable while cooking (remembered per recipe in this browser), amounts
+ * marked up for the scaler.
+ */
+import RecipeScaler from './RecipeScaler.astro';
+import { formatQty } from '../lib/recipe/format';
+import { ingredientGroups } from '../lib/recipe/groups';
+import type { Recipe } from '../lib/recipe/schema';
+import { humanise } from '../lib/content';
+
+interface Props {
+  slug: string;
+  recipe: Pick<Recipe, 'ingredients' | 'steps' | 'yield' | 'equipment'>;
+  linkIngredient?: (ing: Recipe['ingredients'][number]) => string | undefined;
+}
+
+const { slug, recipe, linkIngredient = () => undefined } = Astro.props;
+const groups = ingredientGroups(recipe.ingredients, recipe.steps);
+---
+
+<section class="ingredients" aria-labelledby="ingredients-heading" data-ticks={slug}>
+  <div class="head">
+    <h2 id="ingredients-heading">Ingredients</h2>
+    <button type="button" class="clear" data-clear data-pagefind-ignore hidden>Clear ticks</button>
+  </div>
+  <RecipeScaler yield={recipe.yield} />
+  {
+    groups.map((g) => (
+      <div class="group">
+        {g.id && <h3>{humanise(g.id)}</h3>}
+        <ul>
+          {g.rows.map((row) => {
+            const ing = recipe.ingredients[row]!;
+            const href = linkIngredient(ing);
+            return (
+              <li>
+                <label>
+                  <input type="checkbox" data-tick={ing.id} />
+                  <span class="qty" data-scale-qty={ing.qty !== null ? '' : undefined} data-qty={ing.qty} data-unit={ing.unit}>
+                    {formatQty(ing)}
+                  </span>
+                  <span class="item">
+                    {href ? <a href={href}>{ing.item}</a> : ing.item}
+                    {ing.alt && (
+                      <span class="alt" data-scale-alt>
+                        {ing.alt}
+                      </span>
+                    )}
+                    {ing.note && <span class="note">{ing.note}</span>}
+                  </span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    ))
+  }
+  {
+    recipe.equipment.length > 0 && (
+      <div class="equipment">
+        <h3>Equipment</h3>
+        <p>{recipe.equipment.map((e, i) => (i === 0 ? e.charAt(0).toUpperCase() + e.slice(1) : e)).join(', ')}.</p>
+      </div>
+    )
+  }
+</section>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-ticks]')) {
+    const key = `ticks:${root.dataset.ticks}`;
+    const boxes = [...root.querySelectorAll<HTMLInputElement>('[data-tick]')];
+    const clear = root.querySelector<HTMLButtonElement>('[data-clear]')!;
+    const read = (): string[] => {
+      try {
+        return JSON.parse(localStorage.getItem(key) ?? '[]');
+      } catch {
+        return [];
+      }
+    };
+    const save = () => {
+      const ticked = boxes.filter((b) => b.checked).map((b) => b.dataset.tick!);
+      try {
+        if (ticked.length) localStorage.setItem(key, JSON.stringify(ticked));
+        else localStorage.removeItem(key);
+      } catch {
+        /* storage unavailable: ticks just aren't remembered */
+      }
+      clear.hidden = ticked.length === 0;
+    };
+    const saved = new Set(read());
+    for (const b of boxes) {
+      b.checked = saved.has(b.dataset.tick!);
+      b.addEventListener('change', save);
+    }
+    clear.addEventListener('click', () => {
+      for (const b of boxes) b.checked = false;
+      save();
+    });
+    clear.hidden = saved.size === 0;
+  }
+</script>
+
+<style>
+  .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  h2 {
+    margin: 0 0 1rem;
+  }
+  .clear {
+    font: 500 0.8rem var(--sans);
+    color: var(--muted);
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  h3 {
+    font: 600 0.68rem/1 var(--sans);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 1.6rem 0 0.35rem;
+  }
+  .group:first-of-type h3 {
+    margin-top: 1.2rem;
+  }
+  .group + .group:not(:has(h3)) {
+    margin-top: 1.2rem;
+  }
+  ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  li {
+    border-bottom: 1px solid var(--line);
+  }
+  label {
+    display: grid;
+    grid-template-columns: 1.4rem 4.6rem 1fr;
+    align-items: baseline;
+    padding: 0.55rem 0;
+    cursor: pointer;
+  }
+  input {
+    accent-color: var(--accent);
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    transform: translateY(0.15rem);
+  }
+  .qty {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .item a {
+    color: inherit;
+    text-decoration-color: var(--line);
+  }
+  .item a:hover {
+    color: var(--accent);
+  }
+  .alt,
+  .note {
+    color: var(--muted);
+    font-size: 0.85em;
+    margin-left: 0.4em;
+  }
+  label:has(input:checked) {
+    color: var(--muted);
+  }
+  label:has(input:checked) :is(.qty, .item) {
+    text-decoration: line-through;
+    text-decoration-color: var(--muted);
+  }
+  .equipment {
+    margin-top: 2rem;
+  }
+  .equipment h3 {
+    color: var(--muted);
+  }
+  .equipment p {
+    margin: 0;
+    font-size: 0.92rem;
+  }
+</style>

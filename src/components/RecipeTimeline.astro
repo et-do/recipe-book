@@ -1,0 +1,163 @@
+---
+/**
+ * The "Then" phase as a timeline: one row per step, bar length to scale.
+ * When every step has `minutes`, a start-time box gives the clock time of
+ * each step and when it's ready (counted back from the recipe's total).
+ */
+import { formatMinutes } from '../lib/content';
+import { timeline } from '../lib/recipe/phases';
+import type { Recipe } from '../lib/recipe/schema';
+
+interface Props {
+  recipe: Pick<Recipe, 'steps' | 'time'>;
+}
+
+const { recipe } = Astro.props;
+const entries = timeline(recipe.steps, recipe.time.total);
+const longest = Math.max(1, ...entries.map((e) => e.minutes ?? 0));
+const clocked = entries.length > 0 && entries.every((e) => e.startsAt !== undefined);
+const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+---
+
+{
+  entries.length > 0 && (
+    <div class="timeline" data-timeline data-total={recipe.time.total}>
+      <ol>
+        {entries.map((e) => (
+          <li data-starts={e.startsAt}>
+            <a class="label" href={`#step-${e.step + 1}`}>
+              {capitalise(e.label)}
+            </a>
+            <span class="bar" aria-hidden="true">
+              {e.minutes && <span style={`width:${(e.minutes / longest) * 100}%`} />}
+            </span>
+            <span class="len">{e.minutes ? formatMinutes(e.minutes) : (e.detail ?? '')}</span>
+            {clocked && <span class="at" data-at />}
+          </li>
+        ))}
+      </ol>
+      {clocked && (
+        <div class="clock" hidden data-clock>
+          <label>
+            Start at <input type="time" value="09:00" />
+          </label>
+          <span>
+            Ready at <b data-ready />
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-timeline]')) {
+    const clock = root.querySelector<HTMLElement>('[data-clock]');
+    if (!clock) continue;
+    const input = clock.querySelector('input')!;
+    const total = Number(root.dataset.total);
+    const fmt = (min: number) => {
+      const m = ((Math.round(min) % 1440) + 1440) % 1440;
+      return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+    };
+    const update = () => {
+      const [h, m] = input.value.split(':').map(Number);
+      if (h === undefined || m === undefined || Number.isNaN(h) || Number.isNaN(m)) return;
+      const start = h * 60 + m;
+      for (const li of root.querySelectorAll<HTMLElement>('li[data-starts]')) {
+        li.querySelector('[data-at]')!.textContent = fmt(start + Number(li.dataset.starts));
+      }
+      root.querySelector('[data-ready]')!.textContent = fmt(start + total);
+    };
+    input.addEventListener('input', update);
+    update();
+    clock.hidden = false;
+    root.classList.add('has-clock');
+  }
+</script>
+
+<style>
+  ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  li {
+    display: grid;
+    grid-template-columns: minmax(6rem, 9rem) 1fr 4.6rem;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.45rem 0;
+    font-size: 0.92rem;
+  }
+  .has-clock li {
+    grid-template-columns: minmax(6rem, 9rem) 1fr 4.6rem 3rem;
+  }
+  .label {
+    color: var(--ink);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .label:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+  .bar {
+    height: 0.55rem;
+    border-radius: 99px;
+    background: var(--soft);
+    overflow: hidden;
+  }
+  .bar span {
+    display: block;
+    height: 100%;
+    border-radius: 99px;
+    background: var(--accent);
+  }
+  .len {
+    color: var(--muted);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .at {
+    font-weight: 600;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .clock {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.6rem 1.5rem;
+    margin-top: 1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.92rem;
+    color: var(--muted);
+  }
+  .clock[hidden] {
+    display: none;
+  }
+  .clock input {
+    font: 600 0.92rem var(--sans);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+    padding: 0.2em 0.4em;
+    margin-left: 0.4em;
+  }
+  .clock b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  @media (max-width: 520px) {
+    li,
+    .has-clock li {
+      grid-template-columns: 6.5rem 1fr 4rem;
+    }
+    .at {
+      display: none;
+    }
+  }
+</style>

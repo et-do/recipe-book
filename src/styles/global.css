@@ -1,59 +1,164 @@
+/*
+ * Site-wide design system: editorial cookbook. Serif display type
+ * (Instrument Serif), a clean sans for reading and numbers (Inter), warm
+ * paper background, one accent colour. Components keep their own scoped
+ * styles; this file holds tokens, base elements and a few shared patterns.
+ */
+@import '@fontsource/instrument-serif/400.css';
+@import '@fontsource/instrument-serif/400-italic.css';
+@import '@fontsource-variable/inter/wght.css';
+
 :root {
-  --bg: #fdfbf7;
-  --text: #222;
-  --muted: #6b6b6b;
-  --line: #ddd5c8;
-  --accent: #9a3b1b;
-  --panel: #f4efe6;
-  --measure: 46rem;
-  --wide: 64rem;
+  --bg: #fffdf9;
+  --ink: #161412;
+  --text: #2a2622;
+  --muted: #736c64;
+  --line: #e7e0d5;
+  --soft: #f4efe7;
+  --accent: #b83c25;
+  --accent-ink: #ffffff;
+
+  --serif: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+  --sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --wide: 76rem;
+  --measure: 40rem;
+  --gutter: clamp(1.25rem, 4vw, 2.5rem);
+  --radius: 0.6rem;
 
   color-scheme: light;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  line-height: 1.55;
+  font-family: var(--sans);
+  font-size: 100%;
+  line-height: 1.6;
   color: var(--text);
   background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
 }
 
 a {
   color: var(--accent);
-  text-underline-offset: 0.15em;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
 }
 a:hover {
   text-decoration-thickness: 2px;
 }
 
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 h1,
 h2,
 h3 {
-  font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
-  font-weight: 600;
-  line-height: 1.2;
+  font-family: var(--serif);
+  font-weight: 400;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+  text-wrap: balance;
 }
 h1 {
-  font-size: 2.2rem;
-  margin: 0 0 0.3em;
+  font-size: clamp(3rem, 8vw, 6rem);
+  letter-spacing: -0.03em;
+  line-height: 0.92;
+  margin: 0 0 0.25em;
 }
 h2 {
-  font-size: 1.45rem;
-  margin: 2em 0 0.6em;
+  font-size: clamp(1.9rem, 3.5vw, 2.4rem);
+  margin: 0 0 0.6em;
 }
 h3 {
-  font-size: 1.1rem;
+  font-size: 1.5rem;
   margin: 1.4em 0 0.4em;
 }
+p {
+  text-wrap: pretty;
+}
 
+/* Layout */
 .wrap {
+  width: 100%;
   max-width: var(--wide);
-  margin: 0 auto;
-  padding: 0 1rem;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
 }
 .prose {
   max-width: var(--measure);
+}
+.prose h2 {
+  margin-top: 1.6em;
+}
+.prose :is(ul, ol) {
+  padding-left: 1.2em;
+}
+.prose li + li {
+  margin-top: 0.3em;
+}
+
+/* Small caps label used above titles and sections. */
+.kicker {
+  font: 600 0.72rem/1.2 var(--sans);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 0.9rem;
+}
+.kicker a {
+  color: inherit;
+  text-decoration: none;
+}
+.kicker a:hover {
+  text-decoration: underline;
+}
+
+.lead {
+  font: italic 400 clamp(1.3rem, 2.4vw, 1.65rem) / 1.3 var(--serif);
+  color: #3a352f;
+  margin: 0 0 1.5rem;
+  max-width: 34em;
+}
+
+/* Section heading with a rule under it. */
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid var(--ink);
+  padding-bottom: 0.6rem;
+  margin: 0 0 1.5rem;
+}
+.section-head h2 {
+  margin: 0;
+}
+.section-head > a,
+.section-head > p {
+  font-size: 0.9rem;
+  margin: 0;
+  color: var(--muted);
 }
 
 .muted {
@@ -63,26 +168,61 @@ h3 {
 .list-plain {
   list-style: none;
   padding: 0;
-}
-.list-plain li {
-  margin: 0.25em 0;
+  margin: 0;
 }
 
-.tags {
+/* Pills: tags and small filters. */
+.pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4em;
+  gap: 0.45rem;
   list-style: none;
   padding: 0;
   margin: 0;
 }
-.tags a {
-  display: inline-block;
-  padding: 0.05em 0.6em;
+.pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4em;
+  padding: 0.22em 0.85em;
   border: 1px solid var(--line);
   border-radius: 999px;
-  text-decoration: none;
+  background: #fff;
+  color: var(--text);
   font-size: 0.85rem;
+  text-decoration: none;
+}
+a.pill:hover {
+  border-color: var(--ink);
+}
+.pill .count {
+  color: var(--muted);
+  font-size: 0.8em;
+}
+
+/* Buttons */
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.6em 1.2em;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font: 500 0.92rem var(--sans);
+  text-decoration: none;
+  border: 1px solid var(--ink);
+  cursor: pointer;
+}
+.button:hover {
+  background: #000;
+}
+.button.ghost {
+  background: transparent;
+  color: var(--ink);
+}
+.button.ghost:hover {
+  background: var(--soft);
 }
 
 .visually-hidden {
@@ -92,4 +232,25 @@ h3 {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Rendered Markdown inside recipe and wiki pages. */
+.wikilink {
+  text-decoration-style: dotted;
+}
+mark {
+  background: #fbe3a6;
+  color: inherit;
+  padding: 0 0.1em;
+  border-radius: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

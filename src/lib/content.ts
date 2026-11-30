@@ -80,6 +80,17 @@ export function formatMinutes(min: number): string {
   return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }
 
+/** Rendered body sections ("## Notes" and so on) as separate pieces. */
+export function splitSections(html: string): { heading: string; html: string }[] {
+  return html
+    .split(/(?=<h2[\s>])/)
+    .filter((part) => part.startsWith('<h2'))
+    .map((part) => {
+      const m = /^<h2[^>]*>([\s\S]*?)<\/h2>/.exec(part)!;
+      return { heading: m[1]!.replace(/<[^>]+>/g, ''), html: part.slice(m[0].length) };
+    });
+}
+
 /** Split rendered body HTML into the intro (before the first ## heading) and the sections. */
 export function splitIntro(html: string): { intro: string; sections: string } {
   const at = html.search(/<h2[\s>]/);

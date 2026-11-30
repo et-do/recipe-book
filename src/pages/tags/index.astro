@@ -1,28 +1,32 @@
 ---
 import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
 import { tagUrl } from '../../lib/content';
 import { getTags } from '../../lib/tags';
 
 const tags = await getTags();
 ---
 
-<Base title="Tags">
-  <div class="prose">
-    <h1>Tags</h1>
-    {
-      tags.length === 0 ? (
-        <p class="muted">No tags yet.</p>
-      ) : (
-        <ul class="tags">
-          {tags.map((t) => (
-            <li>
-              <a href={tagUrl(t.tag)}>
-                {t.tag.replace(/-/g, ' ')} <span class="muted">{t.recipes.length + t.pages.length}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      )
-    }
+<Base title="Tags" description="Browse recipes and techniques by tag.">
+  <PageHead title="Tags" lead={tags.length === 0 ? 'No tags yet.' : 'Browse by tag.'} />
+  <div class="wrap">
+    <ul class="pills big">
+      {
+        tags.map((t) => (
+          <li>
+            <a class="pill" href={tagUrl(t.tag)}>
+              {t.tag.replace(/-/g, ' ')} <span class="count">{t.recipes.length + t.pages.length}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
   </div>
 </Base>
+
+<style>
+  .big .pill {
+    font-size: 1.05rem;
+    padding: 0.4em 1.1em;
+  }
+</style>

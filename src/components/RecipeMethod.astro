@@ -1,11 +1,13 @@
 ---
 /**
- * The written method, generated from the same steps as the chart: one
- * numbered item per step with the action, what goes in (with amounts), the
- * detail, and the step's note. Prep comes first as "Before you start".
+ * The written method, generated from the same steps as the chart, in two
+ * phases (see lib/recipe/phases.ts): "Bring it together" and "Then". Each
+ * step: the action, what goes in (amounts scale with the scaler), the
+ * detail, and the step's note as a tip. Prep comes first.
  */
 import { analyseSteps } from '../lib/recipe/steps';
 import { formatQty } from '../lib/recipe/format';
+import { splitPhases } from '../lib/recipe/phases';
 import type { Recipe } from '../lib/recipe/schema';
 import { scanContent, wikilinksToHtml } from '../lib/wiki/index';
 
@@ -20,6 +22,7 @@ interface Props {
 const { recipe, linkIngredient = () => undefined, where = 'a recipe' } = Astro.props;
 const { prep, ingredients, steps } = recipe;
 const { nodes } = analyseSteps(ingredients, steps);
+const { together } = splitPhases(steps);
 const index = scanContent();
 const rich = (text: string, i: number) => wikilinksToHtml(text, index, `${where}, step ${i + 1}`);
 const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -34,100 +37,156 @@ const additions = nodes.map((node) =>
   node.inputs.flatMap((input): Addition[] => {
     if (input.kind === 'ingredient') {
       const ing = ingredients[input.row]!;
-      const qty = formatQty(ing);
-      return [{ kind: 'ingredient' as const, qty, ing, href: linkIngredient(ing) }];
+      return [{ kind: 'ingredient' as const, qty: formatQty(ing), ing, href: linkIngredient(ing) }];
     }
-    // The carried-over result (never named) needs no mention; named
-    // sub-assemblies do.
     const from = steps[input.index]!;
     if (from.id === undefined) return [];
     return [{ kind: 'named' as const, name: from.id.replace(/-/g, ' '), step: input.index + 1 }];
   }),
 );
+
+const phases = [
+  { title: 'Bring it together', from: 0, to: together },
+  { title: 'Then', from: together, to: steps.length },
+].filter((p) => p.to > p.from);
 ---
 
 <section class="method" aria-labelledby="method-heading">
   <h2 id="method-heading">Method</h2>
   {
     prep.length > 0 && (
-      <>
+      <div class="prep">
         <h3>Before you start</h3>
-        <ul class="prep">
+        <ul>
           {prep.map((line) => (
             <li>{line}</li>
           ))}
         </ul>
-      </>
+      </div>
     )
   }
-  <ol class="steps">
-    {
-      steps.map((step, i) => (
-        <li>
-          <p>
-            <strong class="do">{capitalise(step.do)}</strong>
-            {additions[i]!.length > 0 && (
-              <span class="adds">
-                {additions[i]!.map((a, j) => (
-                  <>
-                    {j > 0 && ', '}
-                    {a.kind === 'ingredient' ? (
-                      <span>
-                        {a.qty && (
-                          <span class="qty" data-scale-qty data-qty={a.ing.qty} data-unit={a.ing.unit}>
-                            {a.qty}
-                          </span>
-                        )}{' '}
-                        {a.href ? <a href={a.href}>{a.ing.item}</a> : a.ing.item}
-                        {a.ing.note && <span class="muted"> ({a.ing.note})</span>}
-                      </span>
-                    ) : (
-                      <span>
-                        the {a.name} <span class="muted">(step {a.step})</span>
-                      </span>
-                    )}
-                  </>
-                ))}
-              </span>
-            )}
-            {step.detail && (
-              <span class="detail">
-                {' '}
-                · <Fragment set:html={rich(step.detail, i)} />
-              </span>
-            )}
-          </p>
-          {step.note && <p class="note" set:html={rich(step.note, i)} />}
-        </li>
-      ))
-    }
-  </ol>
+  {
+    phases.map((phase) => (
+      <div class="phase">
+        {phases.length > 1 && <h3>{phase.title}</h3>}
+        <ol start={phase.from + 1} style={`counter-reset: step ${phase.from}`}>
+          {steps.slice(phase.from, phase.to).map((step, k) => {
+            const i = phase.from + k;
+            return (
+              <li id={`step-${i + 1}`}>
+                <p>
+                  <strong>{capitalise(step.do)}</strong>
+                  {additions[i]!.map((a, j) => (
+                    <>
+                      {j === 0 ? ' ' : ', '}
+                      {a.kind === 'ingredient' ? (
+                        <span>
+                          {a.qty && (
+                            <span class="qty" data-scale-qty data-qty={a.ing.qty} data-unit={a.ing.unit}>
+                              {a.qty}
+                            </span>
+                          )}{' '}
+                          {a.href ? <a href={a.href}>{a.ing.item}</a> : a.ing.item}
+                        </span>
+                      ) : (
+                        <a href={`#step-${a.step}`}>the {a.name}</a>
+                      )}
+                    </>
+                  ))}
+                  {step.detail && (
+                    <span class="detail">
+                      {' · '}
+                      <Fragment set:html={rich(step.detail, i)} />
+                    </span>
+                  )}
+                </p>
+                {step.note && <p class="tip" set:html={rich(step.note, i)} />}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    ))
+  }
 </section>
 
 <style>
-  .steps {
-    padding-left: 1.6em;
+  h2 {
+    margin: 0 0 1rem;
   }
-  .steps li {
-    margin-bottom: 0.8em;
+  h3 {
+    font: 600 0.68rem/1 var(--sans);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--ink);
+    padding-bottom: 0.55rem;
+    margin: 2rem 0 0;
   }
-  .steps p {
+  .prep h3 {
+    margin-top: 1.2rem;
+  }
+  .prep ul {
+    margin: 0.7rem 0 0;
+    padding-left: 1.1rem;
+  }
+  ol {
+    list-style: none;
+    padding: 0;
     margin: 0;
   }
-  .adds::before {
-    content: ' ';
+  ol li {
+    counter-increment: step;
+    display: grid;
+    grid-template-columns: 3.2rem 1fr;
+    padding: 1.05rem 0;
+    border-bottom: 1px solid var(--line);
+    scroll-margin-top: 6rem;
+  }
+  ol li::before {
+    content: counter(step);
+    grid-row: span 2;
+    font: 400 2.3rem/0.9 var(--serif);
+    color: var(--accent);
+  }
+  ol li:target {
+    background: linear-gradient(90deg, #fbf0d9, transparent);
+  }
+  ol li p {
+    margin: 0;
+  }
+  strong {
+    font-weight: 600;
+    color: var(--ink);
   }
   .qty {
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
-  .detail,
-  .muted {
-    color: var(--muted, #6b6b6b);
+  a {
+    color: inherit;
+    text-decoration-color: color-mix(in srgb, var(--accent) 50%, transparent);
   }
-  .note {
-    margin-top: 0.2em;
+  a:hover {
+    color: var(--accent);
   }
-  .prep {
-    padding-left: 1.2em;
+  .detail {
+    color: var(--muted);
+  }
+  .tip {
+    margin-top: 0.35rem !important;
+    font: italic 1.12rem/1.35 var(--serif);
+    color: #5b544c;
+  }
+  .tip :global(a) {
+    color: var(--accent);
+  }
+  @media (max-width: 760px) {
+    ol li {
+      grid-template-columns: 2.4rem 1fr;
+    }
+    ol li::before {
+      font-size: 1.9rem;
+    }
   }
 </style>

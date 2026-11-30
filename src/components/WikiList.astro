@@ -9,13 +9,46 @@ interface Props {
 const { kind, pages } = Astro.props;
 ---
 
-<ul class="list-plain">
+<ul class="wiki-list">
   {
     pages.map((p) => (
       <li>
-        <a href={pageUrl(kind, p.id)}>{p.data.title}</a>
-        {p.data.description && <span class="muted"> · {p.data.description}</span>}
+        <a href={pageUrl(kind, p.id)}>
+          <span class="t">{p.data.title}</span>
+          {p.data.description && <span class="d">{p.data.description}</span>}
+        </a>
       </li>
     ))
   }
 </ul>
+
+<style>
+  .wiki-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  li {
+    border-bottom: 1px solid var(--line);
+  }
+  a {
+    display: block;
+    padding: 0.8rem 0;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .t {
+    display: block;
+    font: 400 1.4rem/1.15 var(--serif);
+    color: var(--ink);
+  }
+  a:hover .t {
+    color: var(--accent);
+  }
+  .d {
+    display: block;
+    font-size: 0.9rem;
+    color: var(--muted);
+    margin-top: 0.15rem;
+  }
+</style>

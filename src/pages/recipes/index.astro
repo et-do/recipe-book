@@ -1,34 +1,61 @@
 ---
 import Base from '../../layouts/Base.astro';
-import RecipeList from '../../components/RecipeList.astro';
+import PageHead from '../../components/PageHead.astro';
+import RecipeGrid from '../../components/RecipeGrid.astro';
 import { categoryUrl, humanise, recipesByCategory } from '../../lib/content';
 
 const groups = await recipesByCategory();
 const count = groups.reduce((n, [, rs]) => n + rs.length, 0);
 ---
 
-<Base title="Recipes">
-  <div class="prose">
-    <h1>Recipes</h1>
+<Base title="Recipes" description="Every recipe, by category.">
+  <PageHead
+    title="Recipes"
+    lead={count === 0
+      ? 'No recipes yet.'
+      : `${count} ${count === 1 ? 'recipe' : 'recipes'} in ${groups.length} ${groups.length === 1 ? 'category' : 'categories'}.`}
+  >
     {
-      count === 0 ? (
-        <p class="muted">No recipes yet.</p>
-      ) : (
-        <>
-          <p class="muted">
-            {count} {count === 1 ? 'recipe' : 'recipes'} in {groups.length}{' '}
-            {groups.length === 1 ? 'category' : 'categories'}.
-          </p>
-          {groups.map(([category, recipes]) => (
-            <section>
-              <h2>
-                <a href={categoryUrl(category)}>{humanise(category)}</a>
-              </h2>
-              <RecipeList recipes={recipes} />
-            </section>
+      groups.length > 1 && (
+        <ul class="pills">
+          {groups.map(([category, rs]) => (
+            <li>
+              <a class="pill" href={`#${category}`}>
+                {humanise(category)} <span class="count">{rs.length}</span>
+              </a>
+            </li>
           ))}
-        </>
+        </ul>
       )
     }
-  </div>
+  </PageHead>
+  {
+    groups.map(([category, recipes]) => (
+      <section class="wrap block" id={category}>
+        <div class="section-head">
+          <h2>
+            <a href={categoryUrl(category)}>{humanise(category)}</a>
+          </h2>
+        </div>
+        <RecipeGrid recipes={recipes} showCategory={false} />
+      </section>
+    ))
+  }
 </Base>
+
+<style>
+  .block {
+    margin-top: 2.5rem;
+    scroll-margin-top: 6rem;
+  }
+  .block + .block {
+    margin-top: 4.5rem;
+  }
+  .section-head h2 a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .section-head h2 a:hover {
+    color: var(--accent);
+  }
+</style>

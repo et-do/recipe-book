@@ -1,0 +1,265 @@
+---
+/**
+ * Header search: type to see results instantly; `/` focuses it from
+ * anywhere; arrow keys move, Enter opens, Esc closes. Submitting (or "See all
+ * results") goes to /search/ for the full list with filters. Works as a
+ * plain form without JavaScript.
+ */
+---
+
+<div class="site-search" data-site-search>
+  <form role="search" action="/search/" method="get">
+    <label for="site-search-q" class="visually-hidden">Search recipes, techniques and ingredients</label>
+    <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"
+      ><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path
+        d="M13 13l4.5 4.5"
+        stroke="currentColor"
+        stroke-width="1.7"
+        stroke-linecap="round"></path></svg
+    >
+    <input
+      id="site-search-q"
+      name="q"
+      type="search"
+      placeholder="Search"
+      autocomplete="off"
+      spellcheck="false"
+      role="combobox"
+      aria-expanded="false"
+      aria-controls="site-search-results"
+      aria-autocomplete="list"
+    />
+    <kbd aria-hidden="true">/</kbd>
+  </form>
+  <div class="panel" id="site-search-results" role="listbox" hidden></div>
+</div>
+
+<script>
+  import { search, type SearchHit } from '../lib/search-client';
+
+  const root = document.querySelector<HTMLElement>('[data-site-search]');
+  if (root) {
+    const input = root.querySelector('input')!;
+    const panel = root.querySelector<HTMLElement>('.panel')!;
+    let hits: SearchHit[] = [];
+    let active = -1;
+
+    const close = () => {
+      panel.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      active = -1;
+    };
+    const open = () => {
+      panel.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+    };
+    const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+    const all = (q: string) => `/search/?q=${encodeURIComponent(q)}`;
+
+    const paint = (q: string) => {
+      if (hits.length === 0) {
+        panel.innerHTML = `<p class="empty">Nothing found for “${escape(q)}”.</p>`;
+      } else {
+        panel.innerHTML =
+          hits
+            .map(
+              (h, i) =>
+                `<a role="option" id="ss-${i}" href="${h.url}" class="hit${i === active ? ' active' : ''}" aria-selected="${i === active}">` +
+                `<span class="kind">${escape(h.kind)}</span><span class="title">${escape(h.title)}</span>` +
+                `<span class="excerpt">${h.excerpt}</span></a>`,
+            )
+            .join('') + `<a class="all" href="${all(q)}">See all results →</a>`;
+      }
+      input.setAttribute('aria-activedescendant', active >= 0 ? `ss-${active}` : '');
+      open();
+    };
+
+    input.addEventListener('input', async () => {
+      const q = input.value.trim();
+      if (!q) return close();
+      const result = await search(q, { limit: 6 });
+      if (result === null || q !== input.value.trim()) return; // superseded
+      if (result === undefined) {
+        panel.innerHTML = `<p class="empty">Search works on the built site (npm run build &amp;&amp; npm run preview).</p>`;
+        return open();
+      }
+      hits = result;
+      active = -1;
+      paint(q);
+    });
+
+    input.addEventListener('keydown', (e) => {
+      if (panel.hidden || hits.length === 0) {
+        if (e.key === 'Escape') input.blur();
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        active = (active + (e.key === 'ArrowDown' ? 1 : -1) + hits.length + 1) % (hits.length + 1);
+        if (active === hits.length) active = -1;
+        paint(input.value.trim());
+      } else if (e.key === 'Enter' && active >= 0) {
+        e.preventDefault();
+        location.href = hits[active]!.url;
+      } else if (e.key === 'Escape') {
+        close();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      const t = e.target as HTMLElement;
+      const typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
+      if (e.key === '/' && !typing) {
+        e.preventDefault();
+        input.focus();
+        input.select();
+      }
+    });
+    document.addEventListener('click', (e) => {
+      if (!root.contains(e.target as Node)) close();
+    });
+    input.addEventListener('focus', () => {
+      if (input.value.trim() && panel.innerHTML) open();
+    });
+  }
+</script>
+
+<style>
+  .site-search {
+    position: relative;
+  }
+  form {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .icon {
+    position: absolute;
+    left: 0.8rem;
+    width: 1rem;
+    height: 1rem;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  input {
+    width: 15rem;
+    font: 400 0.92rem var(--sans);
+    color: var(--ink);
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0.5rem 2.2rem 0.5rem 2.2rem;
+    transition:
+      width 0.2s ease,
+      border-color 0.2s ease;
+  }
+  input:focus {
+    outline: none;
+    border-color: var(--ink);
+    width: 20rem;
+  }
+  input::-webkit-search-cancel-button {
+    display: none;
+  }
+  kbd {
+    position: absolute;
+    right: 0.7rem;
+    font: 500 0.72rem var(--sans);
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 0 0.35rem;
+    line-height: 1.4;
+  }
+  input:focus + kbd {
+    display: none;
+  }
+
+  .panel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 0.5rem);
+    width: min(30rem, calc(100vw - 2 * var(--gutter)));
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 18px 40px -12px rgb(30 20 10 / 0.25);
+    padding: 0.4rem;
+    z-index: 50;
+    max-height: min(70vh, 34rem);
+    overflow-y: auto;
+  }
+  .panel :global(.hit) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.1rem 0.7rem;
+    padding: 0.65rem 0.75rem;
+    border-radius: 0.4rem;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .panel :global(.hit:hover),
+  .panel :global(.hit.active) {
+    background: var(--soft);
+  }
+  .panel :global(.kind) {
+    grid-row: span 2;
+    font: 600 0.62rem/1.9 var(--sans);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    min-width: 5.5rem;
+  }
+  .panel :global(.title) {
+    font: 400 1.25rem/1.15 var(--serif);
+    color: var(--ink);
+  }
+  .panel :global(.excerpt) {
+    font-size: 0.84rem;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .panel :global(.all) {
+    display: block;
+    padding: 0.6rem 0.75rem;
+    font-size: 0.85rem;
+    border-top: 1px solid var(--line);
+    margin-top: 0.3rem;
+  }
+  .panel :global(.empty) {
+    margin: 0;
+    padding: 0.8rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  @media (max-width: 760px) {
+    input,
+    input:focus {
+      width: 100%;
+    }
+    form {
+      width: 100%;
+    }
+    .site-search {
+      width: 100%;
+    }
+    kbd {
+      display: none;
+    }
+    .panel {
+      position: fixed;
+      left: var(--gutter);
+      right: var(--gutter);
+      top: 3.6rem;
+      width: auto;
+    }
+    .panel :global(.hit) {
+      grid-template-columns: 1fr;
+    }
+    .panel :global(.kind) {
+      grid-row: auto;
+      line-height: 1.4;
+    }
+  }
+</style>
