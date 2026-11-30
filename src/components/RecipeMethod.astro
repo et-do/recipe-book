@@ -17,9 +17,11 @@ interface Props {
   linkIngredient?: (ing: Recipe['ingredients'][number]) => string | undefined;
   /** For error messages about broken links. */
   where?: string;
+  /** Give steps ids (#step-3) and link sub-assemblies to them. Off in the book, where many recipes share a page. */
+  anchors?: boolean;
 }
 
-const { recipe, linkIngredient = () => undefined, where = 'a recipe' } = Astro.props;
+const { recipe, linkIngredient = () => undefined, where = 'a recipe', anchors = true } = Astro.props;
 const { prep, ingredients, steps } = recipe;
 const { nodes } = analyseSteps(ingredients, steps);
 const { together } = splitPhases(steps);
@@ -69,11 +71,11 @@ const phases = [
     phases.map((phase) => (
       <div class="phase">
         {phases.length > 1 && <h3>{phase.title}</h3>}
-        <ol start={phase.from + 1} style={`counter-reset: step ${phase.from}`}>
+        <ol start={phase.from + 1}>
           {steps.slice(phase.from, phase.to).map((step, k) => {
             const i = phase.from + k;
             return (
-              <li id={`step-${i + 1}`}>
+              <li id={anchors ? `step-${i + 1}` : undefined} data-n={i + 1}>
                 <p>
                   <strong>{capitalise(step.do)}</strong>
                   {additions[i]!.map((a, j) => (
@@ -88,8 +90,10 @@ const phases = [
                           )}{' '}
                           {a.href ? <a href={a.href}>{a.ing.item}</a> : a.ing.item}
                         </span>
-                      ) : (
+                      ) : anchors ? (
                         <a href={`#step-${a.step}`}>the {a.name}</a>
+                      ) : (
+                        <span>the {a.name}</span>
                       )}
                     </>
                   ))}
@@ -136,7 +140,6 @@ const phases = [
     margin: 0;
   }
   ol li {
-    counter-increment: step;
     display: grid;
     grid-template-columns: 3.2rem 1fr;
     padding: 1.05rem 0;
@@ -144,7 +147,8 @@ const phases = [
     scroll-margin-top: 6rem;
   }
   ol li::before {
-    content: counter(step);
+    /* The number is an attribute, so it survives the list being split across book pages. */
+    content: attr(data-n);
     grid-row: span 2;
     font: 400 2.3rem/0.9 var(--serif);
     color: var(--accent);

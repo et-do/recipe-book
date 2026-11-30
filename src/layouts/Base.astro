@@ -18,6 +18,7 @@ const nav = [
   { href: '/techniques/', label: 'Techniques' },
   { href: '/ingredients/', label: 'Ingredients' },
   { href: '/tags/', label: 'Tags' },
+  { href: '/book/', label: 'The book' },
 ];
 const index = kind
   ? {
@@ -194,7 +195,10 @@ const index = kind
       scrollbar-width: none;
     }
     nav ul {
-      gap: 1.3rem;
+      gap: 0.95rem;
+    }
+    nav a {
+      font-size: 0.86rem;
     }
     .bar > :global(.site-search) {
       order: 2;
@@ -203,6 +207,12 @@ const index = kind
     }
     .foot {
       grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 385px) {
+    /* The last item scrolls into view; fade the edge to show there's more. */
+    nav {
+      mask-image: linear-gradient(to right, #000 85%, transparent);
     }
   }
 </style>

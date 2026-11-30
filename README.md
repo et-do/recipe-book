@@ -3,9 +3,8 @@
 My recipes, kept as plain Markdown and published as a wiki-style website with a
 flippable coil-bound book view.
 
-Status: the wiki site works (recipe, ingredient, technique and tag pages,
-search, a servings scaler). The book view and a proper visual design are
-still to come.
+The site has recipe, technique, ingredient and tag pages, search, a
+servings scaler, and the book at `/book`.
 
 ## Commands
 
@@ -15,6 +14,7 @@ still to come.
 | `npm run check`   | Type-check and validate                   |
 | `npm test`        | Unit tests                                |
 | `npm run commit`  | Write a commit message step by step       |
+| `npm run check:book` | Check the book's layout in a browser  |
 | `npm run build`   | Build the static site into `dist/`        |
 | `npm run preview` | Serve the built site                      |
 

@@ -72,6 +72,9 @@ const chartRecipe = { ...r, steps: r.steps.slice(0, together) };
           <div><dt>Active</dt><dd>{formatMinutes(r.time.active)}</dd></div>
           <div><dt>Total</dt><dd>{formatMinutes(r.time.total)}</dd></div>
         </dl>
+        <p class="actions" data-pagefind-ignore>
+          <a class="button ghost" href={`/book/#${entry.id}`}>Open in the book</a>
+        </p>
       </div>
       {
         photo ? (
@@ -189,6 +192,9 @@ const chartRecipe = { ...r, steps: r.steps.slice(0, together) };
     margin: 0.15rem 0 0;
     font: 400 1.75rem/1.1 var(--serif);
     color: var(--ink);
+  }
+  .actions {
+    margin: 1.4rem 0 0;
   }
   .photo {
     width: 100%;

@@ -36,3 +36,19 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+      # The book lays itself out in the browser, so check it in one: every
+      # page fits, charts stay readable, links and tabs work (scripts/check-book.mjs).
+      - run: npx playwright install --with-deps chromium
+      - name: Check the book (real recipes)
+        run: |
+          npx astro preview --port 4322
+          npm run check:book -- http://localhost:4322
+          npx astro preview stop
+      # And with test recipes built to break it: very long, very wide, tiny.
+      - name: Check the book (test fixtures)
+        run: |
+          rm -rf .astro node_modules/.astro # content cache from the real build
+          CONTENT_DIR=test/fixtures/content npx astro build --outDir dist-fixtures
+          npx astro preview --outDir dist-fixtures --port 4323
+          npm run check:book -- http://localhost:4323
+          npx astro preview stop

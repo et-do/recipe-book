@@ -1,8 +1,8 @@
 # recipe-book
 
 A personal recipe collection. Recipes are Markdown files in `content/`; Astro
-builds them into a static wiki-style site, with a flippable coil-bound book
-view still to come, deployed to GitHub Pages.
+builds them into a static wiki-style site and a flippable coil-bound book
+(`/book`), deployed to GitHub Pages.
 
 Refer to the repo's owner as "the owner". Don't write their name, domain,
 accounts or other personal details into repo files.
@@ -12,12 +12,22 @@ it from git (`git fetch`, `git status`, `git log origin/main`) and the code.
 
 ## Direction
 
-- **Design.** The site should be distinctive, beautiful and interactive,
-  not a default docs look. Show the owner two or three directions as
-  screenshots before building one.
-- **Book view** at `/book`: coil binder, animated CSS 3D page flip,
-  centred in the viewport, keyboard / swipe / click, one recipe per
-  spread, generated from the same data. Respect `prefers-reduced-motion`.
+- **Design: editorial cookbook** (chosen by the owner from three
+  mockups). Instrument Serif display type, Inter for text and numbers, warm
+  paper, one accent colour, a colour per category (`src/lib/categories.ts`).
+  Tokens and shared patterns are in `src/styles/global.css`. Keep it clean,
+  searchable, navigable, fast and intuitive; for new design work, show the
+  owner options as screenshots before building.
+- **Book** (`/book`): coil binder centred in the window, 3D page turns,
+  keyboard / swipe / click, fore-edge chapter tabs, linked contents,
+  `#slug` addresses. Two spreads per recipe (photo | intro, chart |
+  method). On narrow screens it becomes a top-bound notepad. It must work
+  for any recipe from the YAML alone: pages are laid out in the browser
+  (`src/scripts/book.ts`) from source rendered by `src/pages/book.astro`,
+  and `npm run check:book` (CI, on real content and on the test fixtures
+  in `test/fixtures/content`) fails if any page overflows or a chart
+  becomes too small to read. When the book changes, run it and look at
+  the screenshots it can save (`--shots <dir>`).
 
 ## What the owner wants
 
@@ -44,10 +54,12 @@ it from git (`git fetch`, `git status`, `git log origin/main`) and the code.
     templates/recipe.md      starting point for a recipe
     docs/recipe-format.md    the recipe format (v1, enforced)
     docs/commits.md          commit types and how releases work
-    src/lib/recipe/          schema, step rules, chart layout, scaling (tested)
-    src/lib/wiki/            [[link]] resolution and Markdown plugins
-    src/components/, src/pages/, src/layouts/   the site
-    scripts/                 screenshot and scratch-content check
+    src/lib/recipe/          schema, step rules, chart layout, phases, groups, scaling (tested)
+    src/lib/wiki/            [[link]] resolution and Markdown plugins (tested)
+    src/components/, src/pages/, src/layouts/, src/styles/   the site
+    src/pages/book.astro, src/scripts/book.ts, src/styles/book.css   the book
+    scripts/                 screenshot, scratch-content check, book check
+    test/fixtures/content/   awkward recipes for the book check; never published
     .devcontainer/           dev environment
 
 The site reads `content/` from the repo root. Recipes never live in `src/`.
@@ -72,8 +84,14 @@ The site reads `content/` from the repo root. Recipes never live in `src/`.
 
 - **Astro at the repo root, strict TypeScript.** Content collections use
   the `glob` loader on `content/`, with Zod schemas. Static and
-  Markdown-native; pages ship no JavaScript apart from small islands (the
-  scaler, later the book).
+  Markdown-native; pages ship no JavaScript apart from small islands
+  (search, scaler, ingredient ticks, timeline clock, the book). Fonts are
+  self-hosted (fontsource); photos are optimised by `astro:assets`.
+- **Search: Pagefind**, with our own UI (`src/components/SiteSearch.astro`,
+  `src/pages/search.astro`). It only works on the built site
+  (`npm run build && npm run preview`), not in `npm run dev`.
+- **`CONTENT_DIR`** (default `content`) points the build at another
+  content folder; CI uses it to build the book from the test fixtures.
 - **GitHub Pages via GitHub Actions.** The custom domain is set in the repo's
   Pages settings (no `public/CNAME`); the site URL is `site` in
   `astro.config.mjs`. Never change DNS records.
@@ -101,8 +119,10 @@ The site reads `content/` from the repo root. Recipes never live in `src/`.
 - Scratch content for trying out the site goes in `content/` with a `tmp-`
   or `zz-tmp` name prefix. The pre-commit hook and CI reject it; delete it
   when done.
-- Before handing work over: `npm run check`, `npm test`, `npm run build`.
-  For anything visual, take screenshots with the dev server running:
+- Before handing work over: `npm run check`, `npm test`, `npm run build`,
+  and for book or recipe-page changes `npm run check:book` (against the dev
+  server or a preview). For anything visual, take screenshots with the dev
+  server running:
   `npm run screenshot -- <path> <out.png> [width]`. Save them in the
   scratchpad, not the repo.
 
@@ -122,6 +142,11 @@ The site reads `content/` from the repo root. Recipes never live in `src/`.
   work.
 - `npm run dev` starts Astro in the background and returns; manage it with
   `npx astro dev status` / `logs` / `stop`. If new content files 404,
-  restart it.
+  restart it. A first start after dependency changes can take over 30 s,
+  which `npm run dev` gives up on; run `npx astro dev --ignore-lock` as a
+  background process instead. `astro preview` also backgrounds itself; stop
+  it with `npx astro preview stop`.
+- After a build with `CONTENT_DIR` set, run `npx astro sync` (or delete
+  `.astro` and `node_modules/.astro`) so the dev server sees real content.
 - `git push` works through VS Code's credential forwarding.
 - Line endings are LF everywhere.

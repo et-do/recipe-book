@@ -9,6 +9,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse } from 'yaml';
+import { CONTENT_DIR } from '../content-dir';
 
 export type PageKind = 'recipe' | 'ingredient' | 'technique';
 
@@ -21,7 +22,7 @@ export interface PageRef {
   file: string;
 }
 
-export const contentRoot = () => join(process.cwd(), 'content');
+export const contentRoot = () => join(process.cwd(), CONTENT_DIR);
 
 const BASE: Record<PageKind, string> = {
   recipe: '/recipes/',

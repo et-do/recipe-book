@@ -24,6 +24,7 @@ const tags = await getTags();
       <input id="home-q" name="q" type="search" placeholder="Search recipes, techniques, ingredients…" />
       <button class="button" type="submit">Search</button>
     </form>
+    <p class="open-book"><a href="/book/">Open the book →</a> <span class="muted">Every recipe as a coil-bound book you can flip through.</span></p>
   </section>
 
   {
@@ -118,6 +119,13 @@ const tags = await getTags();
   .big-search input:focus {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
+  }
+  .open-book {
+    margin: 1.4rem 0 0;
+    font-size: 0.95rem;
+  }
+  .open-book a {
+    font-weight: 600;
   }
   .block {
     margin-top: 4.5rem;
