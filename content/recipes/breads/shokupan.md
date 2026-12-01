@@ -25,11 +25,15 @@ steps:
   - do: cook
     minutes: 3
     use: [tz-milk, tz-flour]
-    id: tangzhong
     detail: low heat · 65 °C
     note: >-
       Whisk constantly until it turns into a thick, pudding-like paste that
       holds the lines of the whisk, 2–3 minutes. See [[tangzhong]].
+  - do: cool
+    minutes: 15
+    id: tangzhong
+    detail: to warm
+    note: Leave it in a bowl while the yeast wakes up; it should feel warm, not hot, when it goes into the dough.
   - do: warm
     minutes: 1
     use: [milk, honey]
