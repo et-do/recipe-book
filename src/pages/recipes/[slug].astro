@@ -246,14 +246,22 @@ const chartRecipe = { ...r, steps: r.steps.slice(0, together) };
     color: var(--muted);
     margin: 0 0 1rem;
   }
+  /* The chart takes its natural width; the timeline sits beside it when
+     there's room and drops underneath when there isn't. */
   .glance-grid {
-    display: grid;
-    grid-template-columns: auto minmax(18rem, 1fr);
+    display: flex;
+    flex-wrap: wrap;
     gap: 3rem;
-    align-items: start;
+    align-items: flex-start;
   }
-  .glance-grid > div {
+  .glance-grid > div:first-child {
+    flex: 0 1 auto;
     min-width: 0;
+    max-width: 100%;
+  }
+  .glance-grid > div + div {
+    flex: 1 1 18rem;
+    min-width: min(100%, 18rem);
   }
   .extras {
     margin-top: 4.5rem;
@@ -278,11 +286,6 @@ const chartRecipe = { ...r, steps: r.steps.slice(0, together) };
     margin-top: 0.6rem;
   }
 
-  @media (max-width: 1100px) {
-    .glance-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
   @media (max-width: 900px) {
     .hero {
       grid-template-columns: 1fr;
