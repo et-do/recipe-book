@@ -27,8 +27,11 @@ it from git (`git fetch`, `git status`, `git log origin/main`) and the code.
   derivative; avoid stock design tropes and filler. For new design work,
   show the owner screenshots before building.
 - **Book**: coil binder, 3D page turns, keyboard / swipe / click,
-  fore-edge chapter tabs, linked contents, `#slug` addresses. Two spreads
-  per recipe (mark or photo | intro, chart | method). On narrow screens a
+  divider tabs attached to their chapter's sheet, linked contents, `#slug`
+  addresses. Every recipe follows one fixed template, two spreads: About |
+  Gather, Bring it together | Then (documented in `docs/recipe-format.md`,
+  "Where things appear", and enforced by the book check). Pages are fitted
+  rather than patched: no filler pages inside a recipe. On narrow screens a
   top-bound notepad. It must work for any recipe from the YAML alone: pages
   are laid out in the browser (`src/scripts/book.ts`) from source rendered
   by `src/pages/index.astro`, and `npm run check:book` (CI, on real content

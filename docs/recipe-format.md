@@ -259,6 +259,36 @@ wiki pages. Their frontmatter is `title` (required), `description` and
 `tags` (optional). Ingredient pages are the home for general substitution and density
 info, so recipes only carry what is specific to them.
 
+## Where things appear
+
+Every recipe is laid out from its file the same way. Nothing is placed by
+hand, and each thing appears once.
+
+**Recipe page (List)**
+
+| Part | From |
+| ---- | ---- |
+| Header | `title`, `description`, `yield`, `time`, tags, scaler; photo or the recipe's mark |
+| Ingredients | `ingredients`, grouped by named sub-assembly; `equipment` |
+| Bring it together | `prep`, then the steps up to the last one that adds something, as Steps (with each `note`) or as the chart (notes numbered under it) |
+| Then | the remaining steps: bar from `minutes`, `detail` and `note` underneath, clock times |
+| After | body sections (Notes, Why it works, Substitutions, …), `credits`, pages that link here |
+
+**Book: two spreads per recipe, always in this order**
+
+| Page | Side | From |
+| ---- | ---- | ---- |
+| 1 About | left | photo or mark, `title`, `description`, `yield`, `time`, intro text, body sections, `credits` |
+| 2 Gather | right | `ingredients` by group, `equipment` |
+| 3 Bring it together | left | `prep`, the chart, numbered step notes |
+| 4 Then | right | the timeline with `detail` and `note` (left out when a recipe has no "Then" steps) |
+
+A page that's a little too long is fitted by shrinking its type (to 85 % at
+most) and, on page 3, the chart (never below a readable size). Only content
+too long even then continues onto an extra page, and only then can a blank
+page appear inside a recipe. `npm run check:book` fails the build if a
+recipe breaks this order.
+
 ## Derived on the site (never stored)
 
 - Ratios / baker's percentages from `ratio_base`.

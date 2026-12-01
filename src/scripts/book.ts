@@ -25,9 +25,15 @@ const SPLITTABLE =
 /** Never leave these at the bottom of a page without what follows them. */
 const KEEP_WITH_NEXT = 'h2, h3, h4, h5, .kicker, .tl h4';
 /** Pages without a page number. */
-const UNNUMBERED = new Set(['cover', 'endpaper', 'opener', 'photo', 'backcover', 'blank']);
+const UNNUMBERED = new Set(['cover', 'endpaper', 'opener', 'backcover', 'blank']);
 /** A chart shrunk below this is flagged (and fails the book check). */
 const MIN_CHART_ZOOM = 0.6;
+/**
+ * A template page that's a little too long is shrunk in these steps before
+ * anything continues onto another page. 0.85 of the book's 14px type is
+ * still comfortable to read.
+ */
+const FIT_STEPS = [1, 0.95, 0.9, 0.85];
 const COIL_GAP = 26; // pad mode: room for the coil above the page
 
 interface Page {
@@ -39,6 +45,8 @@ interface Page {
   anchor: string | undefined;
   /** A page a flowing section ran onto (not where it started). */
   continued?: boolean;
+  /** How much a template page's content was shrunk to fit (1 = not at all). */
+  zoom?: number;
 }
 
 interface Tab {
@@ -79,7 +87,7 @@ function newPage(section: HTMLElement, kind: string): { pg: HTMLElement; content
   const style = section.getAttribute('style');
   if (style) pg.setAttribute('style', style);
   const content = document.createElement('div');
-  content.className = 'content';
+  content.className = section.dataset.page === 'flow' ? 'content flow' : 'content';
   pg.append(content);
   return { pg, content };
 }
@@ -121,11 +129,32 @@ function moveLast(src: HTMLElement, dst: HTMLElement): boolean {
   }
 }
 
-/** How much of a page its content fills, 0 to 1. */
-function fill(pg: HTMLElement): number {
-  const last = pg.querySelector('.content')?.lastElementChild as HTMLElement | null;
-  if (!last) return 0;
-  return (last.offsetTop + last.offsetHeight) / pg.clientHeight;
+/** Shrink a template page's content in steps until it fits; returns the zoom used. */
+function fitPage(pg: HTMLElement, content: HTMLElement): number {
+  for (const z of FIT_STEPS) {
+    content.style.zoom = z === 1 ? '' : String(z);
+    fitWide(pg, z);
+    if (!overflows(pg)) return z;
+    // A tall chart (many ingredient rows) doesn't get shorter when only the
+    // text shrinks: shrink the chart itself by the overflow, as long as it
+    // stays readable.
+    if (shrinkChartToFit(pg, z) && !overflows(pg)) return z;
+  }
+  return FIT_STEPS[FIT_STEPS.length - 1]!;
+}
+
+/** Shrink the page's chart by however much the page overflows; false if it would get too small. */
+function shrinkChartToFit(pg: HTMLElement, pageZoom: number): boolean {
+  const box = pg.querySelector<HTMLElement>('.fitw:not([data-twin])');
+  const t = box?.firstElementChild as HTMLElement | null;
+  if (!t) return false;
+  const over = pg.scrollHeight - pg.clientHeight;
+  const height = t.getBoundingClientRect().height; // page pixels, all zooms applied
+  const current = Number(t.style.zoom || 1);
+  const next = current * ((height - over - 2) / height);
+  if (next * pageZoom < MIN_CHART_ZOOM) return false;
+  t.style.zoom = String(next);
+  return true;
 }
 
 /** The deepest last element of a page's content (what a reader sees last). */
@@ -192,7 +221,7 @@ function mendTables(top: HTMLElement, bottom: HTMLElement) {
 }
 
 /** Shrink wide things (the chart) to the page width; flag a chart that gets too small. */
-function fitWide(pg: HTMLElement) {
+function fitWide(pg: HTMLElement, pageZoom = 1) {
   for (const box of pg.querySelectorAll<HTMLElement>('.fitw')) {
     // A chart continued from the previous page keeps that page's size and layout.
     if (box.dataset.twin) continue;
@@ -204,10 +233,12 @@ function fitWide(pg: HTMLElement) {
     chart?.classList.remove('compact');
     const zoomNeeded = () => Math.min(1, box.clientWidth / t.scrollWidth);
     // Too wide to read when shrunk: try the compact layout first.
-    if (chart && zoomNeeded() < MIN_CHART_ZOOM) chart.classList.add('compact');
+    if (chart && zoomNeeded() * pageZoom < MIN_CHART_ZOOM) chart.classList.add('compact');
     const z = zoomNeeded();
     if (z < 1) t.style.zoom = String(z);
-    if (z < MIN_CHART_ZOOM) pg.dataset.smallChart = z.toFixed(2);
+    // What the reader sees is the chart's zoom times the page's.
+    if (z * pageZoom < MIN_CHART_ZOOM) pg.dataset.smallChart = (z * pageZoom).toFixed(2);
+    else delete pg.dataset.smallChart;
   }
 }
 
@@ -219,10 +250,10 @@ function paginate(m: Mode): Page[] {
   document.body.append(measure);
 
   const out: Page[] = [];
+  // A plain page that only puts the next recipe or chapter on a left-hand page.
   const blank = (s: HTMLElement): Page => {
-    const { pg, content } = newPage(s, 'blank');
-    content.innerHTML = '<p class="kicker">Notes</p><div class="lined"></div>';
-    return { el: pg, kind: 'blank', name: 'Notes', url: s.dataset.url ?? '/', chapter: s.dataset.chapter, anchor: undefined };
+    const { pg } = newPage(s, 'blank');
+    return { el: pg, kind: 'blank', name: '', url: s.dataset.url ?? '/', chapter: s.dataset.chapter, anchor: undefined };
   };
 
   for (const s of sections) {
@@ -231,47 +262,18 @@ function paginate(m: Mode): Page[] {
     // Spreads: index 0 is the cover (right); odd indexes are left-hand pages.
     if (m === 'spread' && s.dataset.start === 'left' && out.length % 2 === 0) out.push(blank(s));
 
-    // A section that would start a new page carries on instead when the page
-    // before is just the tail end of the same recipe's previous section
-    // (less than half full), rather than leaving that page nearly empty.
-    const prev = out[out.length - 1];
-    const join =
-      s.dataset.page === 'flow' &&
-      // On a phone there are no left-hand pages, so "start on the left" can join too.
-      (s.dataset.start === 'new' || (s.dataset.start === 'left' && m === 'pad' && kind !== 'photo' && kind !== 'opener')) &&
-      prev?.continued === true &&
-      prev.el.dataset.recipe !== undefined &&
-      prev.el.dataset.recipe === newPage(s, kind).pg.dataset.recipe &&
-      fill(prev.el) < 0.5;
-
-    let first: { pg: HTMLElement; content: HTMLElement };
-    if (join) {
-      first = { pg: prev.el, content: prev.el.querySelector<HTMLElement>('.content')! };
-      // The running head already names the recipe; skip the section's kicker.
-      let lead = true;
-      for (const child of s.children) {
-        if (child.matches('.kicker')) continue;
-        const copy = child.cloneNode(true) as HTMLElement;
-        if (lead) copy.classList.add('joined'); // a rule above where it joins
-        lead = false;
-        first.content.append(copy);
-      }
-      fitWide(first.pg);
-    } else {
-      first = newPage(s, kind);
-      for (const child of s.children) first.content.append(child.cloneNode(true));
-      measure.append(first.pg);
-      fitWide(first.pg);
-      // A chart that runs onto a second page should face its continuation
-      // across one spread, not hide it overleaf: start it on a left-hand page.
-      if (m === 'spread' && kind === 'glance' && overflows(first.pg) && out.length % 2 === 0) out.push(blank(s));
-      out.push({ el: first.pg, ...meta, anchor: s.dataset.anchor });
-    }
+    const first = newPage(s, kind);
+    for (const child of s.children) first.content.append(child.cloneNode(true));
+    measure.append(first.pg);
+    const zoom = s.dataset.fit !== undefined ? fitPage(first.pg, first.content) : (fitWide(first.pg), 1);
+    out.push({ el: first.pg, ...meta, anchor: s.dataset.anchor, zoom });
 
     if (s.dataset.page !== 'flow') continue;
+    // Too long even when shrunk: carry on onto as many pages as it needs.
     let cur = first;
     while (overflows(cur.pg)) {
       const cont = newPage(s, kind);
+      cont.content.style.zoom = cur.content.style.zoom;
       measure.append(cont.pg);
       let moved = 0;
       while (overflows(cur.pg) && moveLast(cur.content, cont.content)) moved++;
@@ -290,8 +292,8 @@ function paginate(m: Mode): Page[] {
         break;
       }
       mendTables(cur.pg, cont.pg);
-      fitWide(cont.pg);
-      out.push({ el: cont.pg, ...meta, anchor: undefined, continued: true });
+      fitWide(cont.pg, zoom);
+      out.push({ el: cont.pg, ...meta, anchor: undefined, continued: true, zoom });
       cur = cont;
     }
   }
@@ -360,20 +362,26 @@ function build(m: Mode) {
       leaf.append(front, back);
       book.append(leaf);
     }
-    // Fore-edge tabs, one per chapter.
+    // Divider tabs. Each sticks out of the fore-edge of the sheet that holds
+    // its chapter's opener and turns with that sheet, like a real tab: its
+    // front face shows on the right edge, its back face once the sheet has
+    // been turned to the left.
+    const leafEls = [...book.querySelectorAll<HTMLElement>(':scope > .leaf')];
     let tabTop = 70;
     tabs.forEach((t) => {
       // Tall enough for the label, read vertically.
       const height = Math.max(84, t.label.length * 8.5 + 28);
+      const leaf = leafEls[Math.floor((anchors.get(t.anchor) ?? 0) / 2)];
+      if (!leaf) return;
       const a = document.createElement('a');
-      a.className = 'edge-tab';
+      a.className = 'leaf-tab';
       a.href = `#${t.anchor}`;
       a.dataset.goto = t.anchor;
-      a.dataset.page = String(anchors.get(t.anchor) ?? 0);
       a.style.cssText = `--tab:${t.bg};--tab-ink:${t.ink};top:${tabTop}px;height:${height}px`;
       tabTop += height + 8;
-      a.innerHTML = `<span>${t.label}</span>`;
-      shell.append(a);
+      const face = (side: string) => `<span class="tab-face ${side}" aria-hidden="${side === 'back'}"><span>${t.label}</span></span>`;
+      a.innerHTML = face('front') + face('back');
+      leaf.append(a);
     });
     fit.append(shell);
     units = [...book.querySelectorAll<HTMLElement>('.leaf')];
@@ -443,11 +451,6 @@ function render(moving?: HTMLElement) {
   if (mode === 'spread') {
     book.classList.toggle('at-cover', pos === 0);
     book.classList.toggle('at-back', pos === units.length);
-    // A chapter's tab sits on the left once its opener has been turned past.
-    for (const tab of book.querySelectorAll<HTMLElement>('.edge-tab')) {
-      const leaf = Math.floor(Number(tab.dataset.page) / 2);
-      tab.classList.toggle('left', leaf < pos);
-    }
   }
   const shown = visible().map((i) => pages[i]!);
   const names = [...new Set(shown.map((p) => p.name).filter(Boolean))];
@@ -455,7 +458,7 @@ function render(moving?: HTMLElement) {
   const main = shown[shown.length - 1]!;
   siteLink.href = shown.find((p) => p.url !== '/')?.url ?? (main.url === '/' ? '/recipes/' : main.url);
   const chapter = shown.find((p) => p.chapter)?.chapter;
-  for (const a of document.querySelectorAll<HTMLElement>('.edge-tab, [data-strip] a')) {
+  for (const a of document.querySelectorAll<HTMLElement>('.leaf-tab, [data-strip] a')) {
     a.toggleAttribute('aria-current', a.dataset.goto === chapter || (!chapter && a.dataset.goto === 'contents' && pos > 0));
   }
   prev.disabled = pos === 0;
@@ -638,6 +641,9 @@ function exposeForTests() {
       overflow: p.el.dataset.overflow === '1',
       over: p.el.dataset.overflow === '1' ? [p.el.scrollWidth - p.el.clientWidth, p.el.scrollHeight - p.el.clientHeight] : null,
       smallChart: p.el.dataset.smallChart ? Number(p.el.dataset.smallChart) : null,
+      recipe: p.el.dataset.recipe ?? null,
+      continued: p.continued === true,
+      zoom: p.zoom ?? 1,
     })),
     anchors: Object.fromEntries(anchors),
     visible: mode ? visible() : [],

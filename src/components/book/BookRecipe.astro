@@ -1,10 +1,18 @@
 ---
 /**
- * One recipe as book source: a photo page (always on the left), then
- * flowing sections the book script paginates: the intro (title, tappable
- * ingredients, notes), "Bring it together" as the chart with its notes
- * (always on a left page), and "Then" as the timeline with its notes.
- * Nothing is repeated: the chart is the method for the first phase.
+ * One recipe as book source, in the book's fixed recipe template (see
+ * "Where things appear" in docs/recipe-format.md). Every recipe is two
+ * spreads, always in this order:
+ *
+ *   1 About  (left)   photo or mark, title, description, times, intro,
+ *                     Notes / Substitutions / Storage / … , credits
+ *   2 Gather (right)  ingredients by group, equipment, "Open recipe"
+ *   3 Bring it together (left)  prep, the chart, its numbered step notes
+ *   4 Then   (right)  the timeline with each step's details and notes
+ *
+ * Each page is fitted to the page by src/scripts/book.ts (type shrinks a
+ * little if needed, `data-fit`); only content too long even then continues
+ * onto an extra page. Nothing appears twice.
  */
 import { Image } from 'astro:assets';
 import RecipeChart from '../RecipeChart.astro';
@@ -33,37 +41,25 @@ const { intro, sections } = splitIntro(entry.rendered?.html ?? '');
 const parts = splitSections(sections);
 const groups = ingredientGroups(r.ingredients, r.steps);
 const { together } = splitPhases(r.steps);
-const entries = timeline(r.steps, r.time.total);
+const hasThen = timeline(r.steps, r.time.total).length > 0;
 const index = scanContent();
 const linkIngredient = (ing: (typeof r.ingredients)[number]) => {
   const page = index.get(ingredientPageId(ing));
   return page?.kind === 'ingredient' ? page.url : undefined;
 };
-const thenMinutes = entries.reduce((n, e) => n + (e.minutes ?? 0), 0);
-const caption =
-  `How it comes together: ${r.ingredients.length} ingredients, ${together} ${together === 1 ? 'step' : 'steps'}` +
-  (entries.length ? `, then ${thenMinutes ? formatMinutes(thenMinutes) : `${entries.length} more steps`} to finish.` : '.');
-const common = { 'data-chapter': category, 'data-name': r.title, 'data-url': url };
+const common = { 'data-chapter': category, 'data-name': r.title, 'data-url': url, 'data-page': 'flow', 'data-fit': '' };
 ---
 
-<section data-page="fixed" data-kind="photo" data-start="left" data-anchor={slug} {...common}>
-  {
-    photo ? (
-      <Image class="photo-img" src={photo} alt={r.title} widths={[540, 1080]} sizes="540px" loading="lazy" />
-    ) : (
-      <div class="photo-plain">
-        <span class="photo-cat">{humanise(category)}</span>
-        <span class="photo-mark">
-          <RecipeMark recipe={r} tint={colour.bg} ink="var(--ink)" tintOpacity={0.5} />
-        </span>
-        <span class="photo-cap">{caption}</span>
-      </div>
-    )
-  }
-</section>
-
-<section data-page="flow" data-kind="recipe" {...common}>
-  <a class="open-recipe" href={url}>Open recipe ↗</a>
+<section data-kind="about" data-start="left" data-anchor={slug} {...common}>
+  <figure class="about-pic">
+    {
+      photo ? (
+        <Image src={photo} alt={r.title} widths={[540, 1080]} sizes="540px" loading="lazy" />
+      ) : (
+        <RecipeMark recipe={r} tint={colour.bg} ink="var(--ink)" tintOpacity={0.5} />
+      )
+    }
+  </figure>
   <p class="kicker">{humanise(category)}{r.tags.map((t) => ` · ${t.replace(/-/g, ' ')}`)}</p>
   <h2 class="title">{r.title}</h2>
   <p class="headnote">{r.description}</p>
@@ -73,6 +69,27 @@ const common = { 'data-chapter': category, 'data-name': r.title, 'data-url': url
     <div><dt>Total</dt><dd>{formatMinutes(r.time.total)}</dd></div>
   </dl>
   {intro.trim() && <div class="body-text" set:html={intro} />}
+  {
+    parts.map((p) => (
+      <div class="aside">
+        <h5>{p.heading}</h5>
+        <div class="body-text" set:html={p.html} />
+      </div>
+    ))
+  }
+  {
+    r.credits.length > 0 && (
+      <div class="aside">
+        <h5>Credits</h5>
+        <p>{r.credits.map((c) => c.title).join(' · ')}</p>
+      </div>
+    )
+  }
+</section>
+
+<section data-kind="gather" {...common}>
+  <a class="open-recipe" href={url}>Open recipe ↗</a>
+  <h3 class="h">Ingredients</h3>
   <div class="ing">
     {
       groups.map((g) => (
@@ -83,7 +100,7 @@ const common = { 'data-chapter': category, 'data-name': r.title, 'data-url': url
               const ing = r.ingredients[row]!;
               const href = linkIngredient(ing);
               return (
-                <li data-tick={ing.id} data-slug={slug}>
+                <li data-tick={ing.id}>
                   <b>{formatQty(ing)}</b>
                   <span>
                     {href ? <a href={href}>{ing.item}</a> : ing.item}
@@ -108,8 +125,7 @@ const common = { 'data-chapter': category, 'data-name': r.title, 'data-url': url
   }
 </section>
 
-<section data-page="flow" data-kind="glance" data-start="left" {...common}>
-  <p class="kicker">{r.title}</p>
+<section data-kind="together" data-start="left" {...common}>
   <h3 class="h">Bring it together</h3>
   {
     r.prep.length > 0 && (
@@ -126,35 +142,10 @@ const common = { 'data-chapter': category, 'data-name': r.title, 'data-url': url
 </section>
 
 {
-  entries.length > 0 && (
-    <section data-page="flow" data-kind="then" data-start="new" {...common}>
-      <p class="kicker">{r.title}</p>
+  hasThen && (
+    <section data-kind="then" {...common}>
       <h3 class="h">Then</h3>
       <RecipeThen recipe={r} where={entry.filePath} clock={false} />
-    </section>
-  )
-}
-
-{
-  (parts.length > 0 || r.credits.length > 0) && (
-    <section data-page="flow" data-kind="notes" data-start="new" {...common}>
-      <p class="kicker">{r.title}</p>
-    {
-      parts.map((p) => (
-        <div class="aside">
-          <h5>{p.heading}</h5>
-          <div class="body-text" set:html={p.html} />
-        </div>
-      ))
-    }
-    {
-      r.credits.length > 0 && (
-        <div class="aside">
-          <h5>Credits</h5>
-          <p>{r.credits.map((c) => c.title).join(' · ')}</p>
-        </div>
-      )
-    }
     </section>
   )
 }

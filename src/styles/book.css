@@ -240,51 +240,48 @@ body[data-mode='pad'] .book-stage {
   height: 7px;
 }
 
-/* Fore-edge tabs: on the right edge of the page stack, moving to the left
-   once their chapter has been turned past. */
-.edge-tab {
+/* Divider tabs, attached to the sheet that holds their chapter's opener and
+   turning with it (book.ts puts them inside the leaf). Two faces, like the
+   page itself: the front shows on the right edge, the back on the left once
+   the sheet is turned. */
+.leaf-tab {
   position: absolute;
-  left: calc(var(--pw) * 2 - 6px);
+  left: calc(100% - 4px);
   width: 40px;
-  height: 84px;
-  z-index: 450;
+  transform-style: preserve-3d;
+  text-decoration: none;
+  transition: width 0.2s ease;
+}
+.leaf-tab:hover,
+.leaf-tab[aria-current] {
+  width: 48px;
+}
+.tab-face {
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  backface-visibility: hidden;
   background: var(--tab);
   color: var(--tab-ink);
   border-radius: 0 7px 7px 0;
-  box-shadow: 3px 3px 8px rgb(0 0 0 / 0.3);
-  text-decoration: none;
-  transition:
-    left var(--flip) ease,
-    width 0.2s ease;
+  box-shadow: 3px 3px 8px rgb(60 45 20 / 0.25);
 }
-.edge-tab span {
+.tab-face.back {
+  transform: rotateY(180deg);
+  border-radius: 7px 0 0 7px;
+  box-shadow: -3px 3px 8px rgb(60 45 20 / 0.25);
+}
+.tab-face span {
   writing-mode: vertical-rl;
   font: 600 11px/1 var(--sans);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   white-space: nowrap;
 }
-.edge-tab:hover,
-.edge-tab[aria-current] {
-  width: 48px;
-}
-.edge-tab.left {
-  left: -34px;
-  border-radius: 7px 0 0 7px;
-  box-shadow: -3px 3px 8px rgb(0 0 0 / 0.3);
-}
-.edge-tab.left span {
+.tab-face.back span {
   transform: rotate(180deg);
-}
-.edge-tab.left:hover,
-.edge-tab.left[aria-current] {
-  left: -42px;
-}
-.at-cover .edge-tab {
-  opacity: 0.9;
 }
 
 /* pad */
@@ -363,6 +360,10 @@ body[data-mode='pad'] .book-stage {
 }
 .pg .content {
   display: contents;
+}
+/* Flowing content is a real block, so a page can be shrunk to fit (zoom). */
+.pg .content.flow {
+  display: block;
 }
 .pg .folio {
   position: absolute;
@@ -627,43 +628,31 @@ body[data-mode='pad'] .book-stage {
   opacity: 0.9;
 }
 
-/* photo page */
-.pg-photo {
-  padding: 0;
+/* Recipe template, page 1 (About): the photo, or the recipe's mark, on top. */
+.about-pic {
+  margin: 0 0 20px;
+  height: 250px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--soft);
+  display: grid;
+  place-items: center;
 }
-.photo-img {
+.mode-pad .about-pic {
+  height: 200px;
+}
+.about-pic img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.photo-plain {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 52px 54px 54px 50px;
-  background: var(--paper);
+.about-pic svg {
+  width: 78%;
+  height: 78%;
 }
-.photo-cat {
-  font: 600 10px var(--sans);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.photo-mark {
-  flex: 1;
-  display: grid;
-  place-items: center;
-}
-.photo-mark svg {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 4 / 3;
-}
-.photo-cap {
-  font: italic 400 15px/1.45 var(--serif);
-  color: var(--muted);
-  max-width: 24em;
+/* Its title is right there; no running head. */
+.pg-about .run {
+  display: none;
 }
 
 /* recipe intro */
@@ -904,12 +893,7 @@ body[data-mode='pad'] .book-stage {
 }
 
 /* blank notes page */
-.pg-blank .lined {
-  margin-top: 18px;
-  height: 560px;
-  /* 2px rules: thinner ones drop out when the page is scaled down. */
-  background: repeating-linear-gradient(transparent 0 30px, #e9e3d8 30px 32px);
-}
+
 
 @media (prefers-reduced-motion: reduce) {
   .book-app {

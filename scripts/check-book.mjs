@@ -39,9 +39,40 @@ try {
     for (const p of book.pages) {
       if (p.overflow) fail(size, `page ${p.i} (${p.name}, ${p.kind}) overflows by ${p.over?.[0]}px across, ${p.over?.[1]}px down`);
       if (p.smallChart !== null) fail(size, `page ${p.i} (${p.name}): chart shrunk to ${p.smallChart}x, too small to read`);
-      if (book.mode === 'spread' && p.kind === 'photo' && p.i % 2 === 0) {
-        fail(size, `page ${p.i} (${p.name}): recipe opens on a right-hand page`);
+    }
+
+    // The recipe template (docs/recipe-format.md, "Where things appear"):
+    // About, Gather, Bring it together, Then, in that order; About and
+    // Bring it together on left-hand pages; no blank page inside a recipe
+    // unless a page before it had to continue.
+    const ORDER = ['about', 'gather', 'together', 'then'];
+    const recipes = new Map();
+    for (const p of book.pages) {
+      if (!p.recipe) continue;
+      if (!recipes.has(p.recipe)) recipes.set(p.recipe, []);
+      recipes.get(p.recipe).push(p);
+    }
+    for (const [slug, list] of recipes) {
+      const from = list.findIndex((p) => p.kind === 'about');
+      const own = list.slice(from).filter((p, k, all) => p.kind !== 'blank' || all.slice(k).some((q) => q.kind !== 'blank'));
+      let last = 0;
+      for (const p of own) {
+        if (p.kind === 'blank') {
+          if (!book.pages[p.i - 1]?.continued) fail(size, `${slug}: blank page ${p.i} inside the recipe`);
+          continue;
+        }
+        const o = ORDER.indexOf(p.kind);
+        if (o < last) fail(size, `${slug}: page ${p.i} (${p.kind}) is out of order`);
+        last = Math.max(last, o);
+        if (book.mode === 'spread' && (p.kind === 'about' || p.kind === 'together') && !p.continued && p.i % 2 === 0) {
+          fail(size, `${slug}: ${p.kind} page ${p.i} should be a left-hand page`);
+        }
       }
+      for (const kind of ['about', 'gather', 'together']) {
+        if (!own.some((p) => p.kind === kind)) fail(size, `${slug}: no ${kind} page`);
+      }
+      const shrunk = own.filter((p) => p.zoom < 1).map((p) => `${p.kind} ${Math.round(p.zoom * 100)}%`);
+      if (shrunk.length) console.log(`  ${slug}: fitted ${shrunk.join(', ')}`);
     }
     const blankNumbers = await page.evaluate(() =>
       [...document.querySelectorAll('[data-fit] [data-page-of]')].filter((e) => !e.textContent.trim()).map((e) => e.dataset.pageOf),
