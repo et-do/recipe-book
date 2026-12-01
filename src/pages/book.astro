@@ -1,0 +1,22 @@
+---
+/**
+ * The book used to live at /book/; it is the home page now. Keep old links
+ * (including /book/#recipe) working.
+ */
+---
+
+<html lang="en-CA">
+  <head>
+    <meta charset="utf-8" />
+    <title>Recipe Book</title>
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href="/" />
+    <script is:inline>
+      location.replace('/' + location.hash);
+    </script>
+    <noscript><meta http-equiv="refresh" content="0; url=/" /></noscript>
+  </head>
+  <body>
+    <p><a href="/">The book is now the home page.</a></p>
+  </body>
+</html>

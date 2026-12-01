@@ -1,0 +1,151 @@
+---
+/**
+ * One recipe as book source, in the book's fixed recipe template (see
+ * "Where things appear" in docs/recipe-format.md). Every recipe is two
+ * spreads, always in this order:
+ *
+ *   1 About  (left)   photo or mark, title, description, times, intro,
+ *                     Notes / Substitutions / Storage / … , credits
+ *   2 Gather (right)  ingredients by group, equipment, "Open recipe"
+ *   3 Bring it together (left)  prep, the chart, its numbered step notes
+ *   4 Then   (right)  the timeline with each step's details and notes
+ *
+ * Each page is fitted to the page by src/scripts/book.ts (type shrinks a
+ * little if needed, `data-fit`); only content too long even then continues
+ * onto an extra page. Nothing appears twice.
+ */
+import { Image } from 'astro:assets';
+import RecipeChart from '../RecipeChart.astro';
+import RecipeThen from '../RecipeThen.astro';
+import RecipeMark from '../RecipeMark.astro';
+import { categoryOf, formatMinutes, humanise, ingredientPageId, recipeUrl, splitIntro, splitSections, type RecipeEntry } from '../../lib/content';
+import { colourFor } from '../../lib/categories';
+import { formatQty, formatYield } from '../../lib/recipe/format';
+import { ingredientGroups } from '../../lib/recipe/groups';
+import { splitPhases, timeline } from '../../lib/recipe/phases';
+import { photoFor } from '../../lib/photos';
+import { scanContent } from '../../lib/wiki/index';
+
+interface Props {
+  entry: RecipeEntry;
+}
+
+const { entry } = Astro.props;
+const r = entry.data;
+const slug = entry.id;
+const category = categoryOf(entry);
+const colour = colourFor(category);
+const photo = photoFor(slug);
+const url = recipeUrl(slug);
+const { intro, sections } = splitIntro(entry.rendered?.html ?? '');
+const parts = splitSections(sections);
+const groups = ingredientGroups(r.ingredients, r.steps);
+const { together } = splitPhases(r.steps);
+const hasThen = timeline(r.steps, r.time.total).length > 0;
+const index = scanContent();
+const linkIngredient = (ing: (typeof r.ingredients)[number]) => {
+  const page = index.get(ingredientPageId(ing));
+  return page?.kind === 'ingredient' ? page.url : undefined;
+};
+const common = { 'data-chapter': category, 'data-name': r.title, 'data-url': url, 'data-page': 'flow', 'data-fit': '' };
+---
+
+<section data-kind="about" data-start="left" data-anchor={slug} {...common}>
+  <figure class="about-pic">
+    {
+      photo ? (
+        <Image src={photo} alt={r.title} widths={[540, 1080]} sizes="540px" loading="lazy" />
+      ) : (
+        <RecipeMark recipe={r} tint={colour.bg} ink="var(--ink)" tintOpacity={0.5} />
+      )
+    }
+  </figure>
+  <p class="kicker">{humanise(category)}{r.tags.map((t) => ` · ${t.replace(/-/g, ' ')}`)}</p>
+  <h2 class="title">{r.title}</h2>
+  <p class="headnote">{r.description}</p>
+  <dl class="facts">
+    <div><dt>Makes</dt><dd>{formatYield(r.yield)}</dd></div>
+    <div><dt>Active</dt><dd>{formatMinutes(r.time.active)}</dd></div>
+    <div><dt>Total</dt><dd>{formatMinutes(r.time.total)}</dd></div>
+  </dl>
+  {intro.trim() && <div class="body-text" set:html={intro} />}
+  {
+    parts.map((p) => (
+      <div class="aside">
+        <h5>{p.heading}</h5>
+        <div class="body-text" set:html={p.html} />
+      </div>
+    ))
+  }
+  {
+    r.credits.length > 0 && (
+      <div class="aside">
+        <h5>Credits</h5>
+        <p>{r.credits.map((c) => c.title).join(' · ')}</p>
+      </div>
+    )
+  }
+</section>
+
+<section data-kind="gather" {...common}>
+  <a class="open-recipe" href={url}>Open recipe ↗</a>
+  <h3 class="h">Ingredients</h3>
+  <div class="ing">
+    {
+      groups.map((g) => (
+        <div class="ing-group">
+          {g.id && <h4>{humanise(g.id)}</h4>}
+          <ul>
+            {g.rows.map((row) => {
+              const ing = r.ingredients[row]!;
+              const href = linkIngredient(ing);
+              return (
+                <li data-tick={ing.id}>
+                  <b>{formatQty(ing)}</b>
+                  <span>
+                    {href ? <a href={href}>{ing.item}</a> : ing.item}
+                    {ing.alt && <small> {ing.alt}</small>}
+                    {ing.note && <small> {ing.note}</small>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))
+    }
+  </div>
+  {
+    r.equipment.length > 0 && (
+      <div class="aside">
+        <h5>Equipment</h5>
+        <p>{r.equipment.join(', ')}.</p>
+      </div>
+    )
+  }
+</section>
+
+<section data-kind="together" data-start="left" {...common}>
+  <h3 class="h">Bring it together</h3>
+  {
+    r.prep.length > 0 && (
+      <ul class="prep">
+        {r.prep.map((line) => (
+          <li>{line}</li>
+        ))}
+      </ul>
+    )
+  }
+  <div class="fitw">
+    <RecipeChart recipe={{ ...r, prep: [], steps: r.steps.slice(0, together) }} linkIngredient={linkIngredient} notes />
+  </div>
+</section>
+
+{
+  hasThen && (
+    <section data-kind="then" {...common}>
+      <h3 class="h">Then</h3>
+      <RecipeThen recipe={r} where={entry.filePath} clock={false} />
+    </section>
+  )
+}

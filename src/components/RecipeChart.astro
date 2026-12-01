@@ -13,14 +13,19 @@ interface Props {
   recipe: Pick<Recipe, 'title' | 'prep' | 'ingredients' | 'steps'>;
   /** URL of an ingredient's wiki page, if it has one. */
   linkIngredient?: (ing: Recipe['ingredients'][number]) => string | undefined;
+  /** Number the steps that have a note and list the notes under the chart. */
+  notes?: boolean;
 }
 
-const { recipe, linkIngredient = () => undefined } = Astro.props;
+const { recipe, linkIngredient = () => undefined, notes = false } = Astro.props;
 const { ingredients, steps, prep } = recipe;
 const chart = layoutChart(ingredients, steps);
 const width = 2 + chart.columns;
 const index = scanContent();
 const detail = (text: string, i: number) => wikilinksToHtml(text, index, `${recipe.title} chart, step ${i + 1}`);
+// Footnote numbers for steps with a note, in step order.
+const noteNo = new Map<number, number>();
+if (notes) steps.forEach((s, i) => s.note && noteNo.set(i, noteNo.size + 1));
 ---
 
 <div class="chart-scroll">
@@ -45,7 +50,7 @@ const detail = (text: string, i: number) => wikilinksToHtml(text, index, `${reci
           const ing = ingredients[row.ingredient]!;
           const href = linkIngredient(ing);
           return (
-            <tr class:list={[{ 'has-gap': row.gap > 0 }]}>
+            <tr class:list={[{ 'has-gap': row.gap > 0 }]} data-tick={ing.id}>
               <td class="qty" data-scale-qty={ing.qty !== null ? '' : undefined} data-qty={ing.qty} data-unit={ing.unit}>
                 {formatQty(ing)}
               </td>
@@ -63,7 +68,10 @@ const detail = (text: string, i: number) => wikilinksToHtml(text, index, `${reci
                 const step = steps[cell.step]!;
                 return (
                   <td class:list={['step', { last: cell.step === steps.length - 1 }]} rowspan={cell.rowspan}>
-                    <span class="do">{step.do}</span>
+                    <span class="do">
+                      {step.do}
+                      {noteNo.has(cell.step) && <sup class="fn">{noteNo.get(cell.step)}</sup>}
+                    </span>
                     {step.detail && <span class="detail" set:html={detail(step.detail, cell.step)} />}
                   </td>
                 );
@@ -75,6 +83,17 @@ const detail = (text: string, i: number) => wikilinksToHtml(text, index, `${reci
     </tbody>
   </table>
 </div>
+{
+  noteNo.size > 0 && (
+    <ol class="chart-notes">
+      {[...noteNo].map(([i, n]) => (
+        <li data-n={n}>
+          <span set:html={detail(steps[i]!.note!, i)} />
+        </li>
+      ))}
+    </ol>
+  )
+}
 
 <style>
   .chart-scroll {
@@ -160,6 +179,41 @@ const detail = (text: string, i: number) => wikilinksToHtml(text, index, `${reci
   }
   .step.last {
     background: var(--ink);
+  }
+  .fn {
+    font: 600 0.7em var(--sans);
+    color: var(--accent);
+    margin-left: 0.15em;
+  }
+  .step.last .fn {
+    color: #d8c89c;
+  }
+  /* Ticked off in the ingredient list (or by tapping the row). */
+  tr.ticked :is(.qty, .item) {
+    color: var(--muted);
+    text-decoration: line-through;
+  }
+  tr[data-tick] :is(.qty, .item) {
+    cursor: pointer;
+  }
+  .chart-notes {
+    list-style: none;
+    padding: 0;
+    margin: 0.9rem 0 0;
+    font-size: 0.9rem;
+  }
+  .chart-notes li {
+    display: grid;
+    grid-template-columns: 1.6rem 1fr;
+    padding: 0.3rem 0;
+  }
+  .chart-notes li::before {
+    content: attr(data-n);
+    font: 600 0.8rem/1.6 var(--sans);
+    color: var(--accent);
+  }
+  .chart-notes :global(a) {
+    color: var(--accent);
   }
   .step.last .do {
     color: #fff;

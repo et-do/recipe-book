@@ -5,12 +5,12 @@
  */
 
 const palette = [
-  { bg: '#d9a441', ink: '#2c1d05' }, // ochre
-  { bg: '#7f9a72', ink: '#13200e' }, // sage
-  { bg: '#b83c25', ink: '#fff4ec' }, // tomato
+  { bg: '#b9852a', ink: '#fffaf0' }, // ochre
+  { bg: '#6f8a62', ink: '#f6fbf2' }, // sage
+  { bg: '#9c4129', ink: '#fff5f0' }, // brick
   { bg: '#6d5a8a', ink: '#f6f0ff' }, // plum
   { bg: '#4d6f86', ink: '#eef6fc' }, // slate
-  { bg: '#c97a5b', ink: '#2c130a' }, // clay
+  { bg: '#b8704f', ink: '#fff6f0' }, // clay
   { bg: '#3f6f5e', ink: '#eefaf5' }, // bottle
 ];
 

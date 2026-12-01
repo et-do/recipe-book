@@ -2,7 +2,7 @@
 import type { GetStaticPaths } from 'astro';
 import Base from '../../layouts/Base.astro';
 import PageHead from '../../components/PageHead.astro';
-import RecipeGrid from '../../components/RecipeGrid.astro';
+import RecipeRows from '../../components/RecipeRows.astro';
 import { humanise, recipesByCategory, type RecipeEntry } from '../../lib/content';
 import { colourFor } from '../../lib/categories';
 
@@ -16,7 +16,7 @@ const { category } = Astro.params;
 const { recipes } = Astro.props as { recipes: RecipeEntry[] };
 ---
 
-<Base title={humanise(category)} description={`${humanise(category)}: ${recipes.length} recipes.`}>
+<Base title={humanise(category)} description={`${humanise(category)}: ${recipes.length} recipes.`} bookHref={`/#${category}`}>
   <PageHead
     kicker="Recipes"
     kickerHref="/recipes/"
@@ -24,5 +24,5 @@ const { recipes } = Astro.props as { recipes: RecipeEntry[] };
     lead={`${recipes.length} ${recipes.length === 1 ? 'recipe' : 'recipes'}.`}
     colour={colourFor(category)}
   />
-  <div class="wrap"><RecipeGrid recipes={recipes} showCategory={false} /></div>
+  <div class="wrap"><RecipeRows recipes={recipes} showCategory={false} /></div>
 </Base>

@@ -1,10 +1,9 @@
 ---
 /**
  * The ingredient list: grouped by sub-assembly (from the steps), each line
- * tickable while cooking (remembered per recipe in this browser), amounts
- * marked up for the scaler.
+ * tickable while cooking (remembered per recipe in this browser, shared with
+ * the book), amounts marked up for the scaler (which sits in the page header).
  */
-import RecipeScaler from './RecipeScaler.astro';
 import { formatQty } from '../lib/recipe/format';
 import { ingredientGroups } from '../lib/recipe/groups';
 import type { Recipe } from '../lib/recipe/schema';
@@ -25,7 +24,6 @@ const groups = ingredientGroups(recipe.ingredients, recipe.steps);
     <h2 id="ingredients-heading">Ingredients</h2>
     <button type="button" class="clear" data-clear data-pagefind-ignore hidden>Clear ticks</button>
   </div>
-  <RecipeScaler yield={recipe.yield} />
   {
     groups.map((g) => (
       <div class="group">

@@ -1,0 +1,68 @@
+---
+/**
+ * A recipe's mark (lib/recipe/mark.ts) as an SVG: ingredient rows run in
+ * from the left as thin lines, each step is a block over the rows it
+ * combines, and the final step is solid. Scales to its container.
+ */
+import { recipeMark } from '../lib/recipe/mark';
+import type { Recipe } from '../lib/recipe/schema';
+
+interface Props {
+  recipe: Pick<Recipe, 'ingredients' | 'steps'>;
+  /** Colour of the step blocks (drawn translucent) and the final block. */
+  tint?: string;
+  /** Colour of the ingredient lines and the final block. */
+  ink?: string;
+  /** Translucency of the step blocks. */
+  tintOpacity?: number;
+  class?: string;
+  label?: string;
+}
+
+const { recipe, tint = 'currentColor', ink = 'currentColor', tintOpacity = 0.32, class: className, label } = Astro.props;
+const mark = recipeMark(recipe.ingredients, recipe.steps);
+// Geometry in a fixed box; the SVG scales.
+const W = 160;
+const H = 120;
+const lead = W * 0.34;
+const colW = (W - lead) / Math.max(1, mark.cols);
+const rowH = H / Math.max(1, mark.rows);
+const gap = 0.16;
+const line = Math.max(1, Math.min(2.4, rowH * 0.18));
+const round = (n: number) => Math.round(n * 100) / 100;
+---
+
+<svg
+  class={className}
+  viewBox={`0 0 ${W} ${H}`}
+  preserveAspectRatio="xMidYMid meet"
+  role={label ? 'img' : undefined}
+  aria-label={label}
+  aria-hidden={label ? undefined : 'true'}
+>
+  {
+    mark.leadTo.map((col, r) => (
+      <rect
+        x="0"
+        y={round(r * rowH + rowH / 2 - line / 2)}
+        width={round(lead + col * colW - colW * gap)}
+        height={round(line)}
+        fill={ink}
+        opacity="0.5"
+      />
+    ))
+  }
+  {
+    mark.blocks.map((b) => (
+      <rect
+        x={round(lead + b.col * colW + (colW * gap) / 2)}
+        y={round(b.row * rowH + (rowH * gap) / 2)}
+        width={round(colW * (1 - gap))}
+        height={round(b.span * rowH - rowH * gap)}
+        rx={round(Math.min(colW, rowH) * 0.18)}
+        fill={b.last ? ink : tint}
+        opacity={b.last ? 1 : tintOpacity}
+      />
+    ))
+  }
+</svg>

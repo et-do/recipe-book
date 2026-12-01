@@ -4,9 +4,11 @@ import { Image } from 'astro:assets';
 import Base from '../../layouts/Base.astro';
 import IngredientList from '../../components/IngredientList.astro';
 import RecipeChart from '../../components/RecipeChart.astro';
-import RecipeMethod from '../../components/RecipeMethod.astro';
-import RecipeTimeline from '../../components/RecipeTimeline.astro';
+import RecipeSteps from '../../components/RecipeSteps.astro';
+import RecipeThen from '../../components/RecipeThen.astro';
+import RecipeScaler from '../../components/RecipeScaler.astro';
 import Backlinks from '../../components/Backlinks.astro';
+import RecipeMark from '../../components/RecipeMark.astro';
 import {
   backlinks,
   categoryOf,
@@ -47,10 +49,10 @@ const linkIngredient = (ing: (typeof r.ingredients)[number]) => {
 };
 const linked = await backlinks(entry.id);
 const { together } = splitPhases(r.steps);
-const chartRecipe = { ...r, steps: r.steps.slice(0, together) };
+const chartRecipe = { ...r, prep: [], steps: r.steps.slice(0, together) };
 ---
 
-<Base title={r.title} description={r.description} kind="Recipe">
+<Base title={r.title} description={r.description} kind="Recipe" bookHref={`/#${entry.id}`}>
   <article class="recipe">
     <header class="wrap hero">
       <div class="intro">
@@ -72,6 +74,7 @@ const chartRecipe = { ...r, steps: r.steps.slice(0, together) };
           <div><dt>Active</dt><dd>{formatMinutes(r.time.active)}</dd></div>
           <div><dt>Total</dt><dd>{formatMinutes(r.time.total)}</dd></div>
         </dl>
+        <RecipeScaler yield={r.yield} />
       </div>
       {
         photo ? (
@@ -85,8 +88,8 @@ const chartRecipe = { ...r, steps: r.steps.slice(0, together) };
             fetchpriority="high"
           />
         ) : (
-          <div class="photo plain" style={`--c-bg:${colour.bg};--c-ink:${colour.ink}`} aria-hidden="true">
-            <span>{humanise(category)}</span>
+          <div class="photo plain">
+            <RecipeMark recipe={r} tint={colour.bg} ink="var(--ink)" tintOpacity={0.5} label={`${r.title}: how it comes together`} />
           </div>
         )
       }
@@ -94,35 +97,38 @@ const chartRecipe = { ...r, steps: r.steps.slice(0, together) };
 
     {intro.trim() && <div class="wrap"><div class="prose body-intro" set:html={intro} /></div>}
 
-    <div class="wrap cook">
+    <div class="wrap cook" data-cook={entry.id}>
       <aside class="side">
         <IngredientList slug={entry.id} recipe={r} linkIngredient={linkIngredient} />
       </aside>
       <div class="main">
-        <RecipeMethod recipe={r} linkIngredient={linkIngredient} where={entry.filePath} />
-      </div>
-    </div>
-
-    <section class="wrap glance" aria-labelledby="glance-heading" data-pagefind-ignore>
-      <div class="section-head">
-        <h2 id="glance-heading">At a glance</h2>
-        <p>The whole recipe in one picture.</p>
-      </div>
-      <div class="glance-grid">
-        <div>
-          <h3>Bring it together</h3>
-          <RecipeChart recipe={chartRecipe} linkIngredient={linkIngredient} />
-        </div>
+        <section class="phase" aria-labelledby="together-heading" data-view-root>
+          <div class="phase-head">
+            <h2 id="together-heading">Bring it together</h2>
+            <div class="view" role="group" aria-label="Show as" data-pagefind-ignore hidden>
+              <button type="button" data-view="steps" aria-pressed="true">Steps</button>
+              <button type="button" data-view="chart" aria-pressed="false">Chart</button>
+            </div>
+          </div>
+          <div data-view-pane="steps">
+            <RecipeSteps recipe={r} linkIngredient={linkIngredient} where={entry.filePath} />
+          </div>
+          <div data-view-pane="chart" hidden data-pagefind-ignore>
+            <RecipeChart recipe={chartRecipe} linkIngredient={linkIngredient} notes />
+          </div>
+        </section>
         {
           together < r.steps.length && (
-            <div>
-              <h3>Then</h3>
-              <RecipeTimeline recipe={r} />
-            </div>
+            <section class="phase" aria-labelledby="then-heading">
+              <div class="phase-head">
+                <h2 id="then-heading">Then</h2>
+              </div>
+              <RecipeThen recipe={r} where={entry.filePath} />
+            </section>
           )
         }
       </div>
-    </section>
+    </div>
 
     {
       (parts.length > 0 || r.credits.length > 0) && (
@@ -160,6 +166,60 @@ const chartRecipe = { ...r, steps: r.steps.slice(0, together) };
   </article>
 </Base>
 
+<script>
+  // Steps | Chart: the same "Bring it together" shown two ways. The choice is
+  // remembered across recipes in this browser.
+  for (const root of document.querySelectorAll<HTMLElement>('[data-view-root]')) {
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-view]')];
+    const panes = [...root.querySelectorAll<HTMLElement>('[data-view-pane]')];
+    const cook = root.closest<HTMLElement>('[data-cook]');
+    const show = (view: string) => {
+      for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.view === view));
+      for (const p of panes) p.hidden = p.dataset.viewPane !== view;
+      cook?.classList.toggle('chart-mode', view === 'chart');
+    };
+    let saved = 'steps';
+    try {
+      saved = localStorage.getItem('recipe-view') ?? 'steps';
+    } catch {
+      /* no storage: default view */
+    }
+    show(saved === 'chart' ? 'chart' : 'steps');
+    for (const b of buttons) {
+      b.addEventListener('click', () => {
+        show(b.dataset.view!);
+        try {
+          localStorage.setItem('recipe-view', b.dataset.view!);
+        } catch {
+          /* not remembered */
+        }
+      });
+    }
+    root.querySelector<HTMLElement>('.view')!.hidden = false;
+  }
+
+  // Ticks are kept by the ingredient list's checkboxes; chart rows mirror
+  // them, and tapping a chart row ticks its ingredient.
+  for (const cook of document.querySelectorAll<HTMLElement>('[data-cook]')) {
+    const box = (id: string) => cook.querySelector<HTMLInputElement>(`input[data-tick="${CSS.escape(id)}"]`);
+    const rows = [...cook.querySelectorAll<HTMLElement>('tr[data-tick]')];
+    const mirror = () => {
+      for (const tr of rows) tr.classList.toggle('ticked', box(tr.dataset.tick!)?.checked ?? false);
+    };
+    cook.addEventListener('change', mirror);
+    for (const tr of rows) {
+      tr.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('a')) return;
+        const b = box(tr.dataset.tick!);
+        if (!b) return;
+        b.checked = !b.checked;
+        b.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    }
+    mirror();
+  }
+</script>
+
 <style>
   .hero {
     display: grid;
@@ -187,7 +247,7 @@ const chartRecipe = { ...r, steps: r.steps.slice(0, together) };
   }
   .facts dd {
     margin: 0.15rem 0 0;
-    font: 400 1.75rem/1.1 var(--serif);
+    font: 500 1.2rem/1.2 var(--serif);
     color: var(--ink);
   }
   .photo {
@@ -197,19 +257,14 @@ const chartRecipe = { ...r, steps: r.steps.slice(0, together) };
     border-radius: var(--radius);
   }
   .plain {
-    display: flex;
-    align-items: flex-end;
-    padding: clamp(1.5rem, 4vw, 2.5rem);
-    background-color: var(--c-bg);
-    color: var(--c-ink);
-    background-image:
-      radial-gradient(circle at 82% 18%, rgb(255 255 255 / 0.2), transparent 42%),
-      radial-gradient(circle at 10% 110%, rgb(0 0 0 / 0.12), transparent 50%);
+    display: grid;
+    place-items: center;
+    background: var(--soft);
+    padding: 12%;
   }
-  .plain span {
-    font: 400 clamp(3rem, 7vw, 5.5rem) / 0.9 var(--serif);
-    letter-spacing: -0.03em;
-    opacity: 0.9;
+  .plain :global(svg) {
+    width: 100%;
+    height: 100%;
   }
   .body-intro {
     margin-top: 2.5rem;
@@ -230,32 +285,57 @@ const chartRecipe = { ...r, steps: r.steps.slice(0, together) };
     scrollbar-width: thin;
     padding-right: 0.2rem;
   }
-  .glance {
-    margin-top: 5rem;
+  .intro :global(.scaler) {
+    margin-top: 1rem;
   }
-  .glance h3 {
-    font: 600 0.68rem/1 var(--sans);
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--muted);
-    margin: 0 0 1rem;
+  /* Chart view: the chart has every ingredient and amount, so it replaces
+     the ingredient list and takes the full width. */
+  .cook.chart-mode {
+    grid-template-columns: minmax(0, 1fr);
   }
-  /* The chart takes its natural width; the timeline sits beside it when
-     there's room and drops underneath when there isn't. */
-  .glance-grid {
+  .cook.chart-mode .side {
+    display: none;
+  }
+  .phase + .phase {
+    margin-top: 2.8rem;
+  }
+  .phase-head {
     display: flex;
-    flex-wrap: wrap;
-    gap: 3rem;
-    align-items: flex-start;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    border-bottom: 1px solid var(--ink);
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.2rem;
   }
-  .glance-grid > div:first-child {
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: 100%;
+  .phase-head h2 {
+    margin: 0;
   }
-  .glance-grid > div + div {
-    flex: 1 1 18rem;
-    min-width: min(100%, 18rem);
+  .view {
+    display: flex;
+    padding: 2px;
+    border-radius: 999px;
+    background: rgb(0 0 0 / 0.06);
+  }
+  .view[hidden] {
+    display: none;
+  }
+  .view button {
+    font: 500 0.8rem/1 var(--sans);
+    padding: 0.4rem 0.9rem;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .view button[aria-pressed='true'] {
+    background: #fff;
+    color: var(--ink);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+  }
+  [data-view-pane='chart'] {
+    padding-top: 1rem;
   }
   .extras {
     margin-top: 4.5rem;
