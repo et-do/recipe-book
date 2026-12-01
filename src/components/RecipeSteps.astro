@@ -1,0 +1,145 @@
+---
+/**
+ * The "Bring it together" steps as a written list: the action, what goes in
+ * (by name; amounts live in the ingredient list), the detail, and the
+ * step's note as a tip. Prep ("Before you start") comes first.
+ */
+import { analyseSteps } from '../lib/recipe/steps';
+import { splitPhases } from '../lib/recipe/phases';
+import type { Recipe } from '../lib/recipe/schema';
+import { scanContent, wikilinksToHtml } from '../lib/wiki/index';
+
+interface Props {
+  recipe: Pick<Recipe, 'prep' | 'ingredients' | 'steps'>;
+  /** URL of an ingredient's wiki page, if it has one. */
+  linkIngredient?: (ing: Recipe['ingredients'][number]) => string | undefined;
+  /** For error messages about broken links. */
+  where?: string;
+}
+
+const { recipe, linkIngredient = () => undefined, where = 'a recipe' } = Astro.props;
+const { prep, ingredients, steps } = recipe;
+const { nodes } = analyseSteps(ingredients, steps);
+const { together } = splitPhases(steps);
+const index = scanContent();
+const rich = (text: string, i: number) => wikilinksToHtml(text, index, `${where}, step ${i + 1}`);
+const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+type Part = { text: string; href?: string | undefined; step?: number };
+/** What each step adds, by name: ingredients, and named sub-assemblies. */
+const adds: Part[][] = nodes.map((node) =>
+  node.inputs.flatMap((input): Part[] => {
+    if (input.kind === 'ingredient') {
+      const ing = ingredients[input.row]!;
+      return [{ text: ing.item, href: linkIngredient(ing) }];
+    }
+    const from = steps[input.index]!;
+    return from.id === undefined ? [] : [{ text: `the ${from.id.replace(/-/g, ' ')}`, step: input.index + 1 }];
+  }),
+);
+/** "a", "a and b", "a, b and c" */
+const joiner = (i: number, n: number) => (i === 0 ? ' ' : i === n - 1 ? ' and ' : ', ');
+---
+
+<div class="steps">
+  {
+    prep.length > 0 && (
+      <div class="prep">
+        <h4>Before you start</h4>
+        <ul>
+          {prep.map((line) => (
+            <li>{line}</li>
+          ))}
+        </ul>
+      </div>
+    )
+  }
+  <ol>
+    {
+      steps.slice(0, together).map((step, i) => (
+        <li id={`step-${i + 1}`} data-n={i + 1}>
+          <p>
+            <strong>{capitalise(step.do)}</strong>
+            {adds[i]!.map((a, j) => (
+              <>
+                {joiner(j, adds[i]!.length)}
+                {a.href ? <a href={a.href}>{a.text}</a> : a.step ? <a href={`#step-${a.step}`}>{a.text}</a> : a.text}
+              </>
+            ))}
+            {step.detail && (
+              <span class="detail">
+                {' · '}
+                <Fragment set:html={rich(step.detail, i)} />
+              </span>
+            )}
+          </p>
+          {step.note && <p class="tip" set:html={rich(step.note, i)} />}
+        </li>
+      ))
+    }
+  </ol>
+</div>
+
+<style>
+  .prep {
+    padding: 0.8rem 0 0.9rem;
+    border-bottom: 1px solid var(--line);
+  }
+  h4 {
+    font: 600 0.66rem/1 var(--sans);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 0.5rem;
+  }
+  .prep ul {
+    margin: 0;
+    padding-left: 1.1rem;
+  }
+  ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  ol > li {
+    display: grid;
+    grid-template-columns: 2.4rem 1fr;
+    padding: 0.85rem 0;
+    border-bottom: 1px solid var(--line);
+    scroll-margin-top: 6rem;
+  }
+  ol > li::before {
+    content: attr(data-n);
+    grid-row: span 2;
+    font: 500 1.35rem/1.15 var(--serif);
+    color: var(--accent);
+  }
+  ol > li:target {
+    background: linear-gradient(90deg, #efe9da, transparent);
+  }
+  p {
+    margin: 0;
+  }
+  strong {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  a {
+    color: inherit;
+    text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  a:hover {
+    color: var(--accent);
+  }
+  .detail {
+    color: var(--muted);
+  }
+  .tip {
+    margin-top: 0.3rem;
+    font: italic 400 0.96rem/1.5 var(--serif);
+    color: #56514a;
+  }
+  .tip :global(a) {
+    color: var(--accent);
+  }
+</style>

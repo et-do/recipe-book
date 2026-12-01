@@ -1,24 +1,26 @@
 ---
 import '../styles/global.css';
-import SiteSearch from '../components/SiteSearch.astro';
+import TopBar from '../components/TopBar.astro';
 
 interface Props {
   title: string;
   description?: string | undefined;
   /** Put the page in the search index, labelled with this kind. */
   kind?: 'Recipe' | 'Technique' | 'Ingredient' | undefined;
+  /** Where the Book switch goes from this page (the same thing in the book). */
+  bookHref?: string | undefined;
 }
 
-const { title, description, kind } = Astro.props;
+const { title, description, kind, bookHref } = Astro.props;
 const site = 'Recipe Book';
 const fullTitle = title === site ? site : `${title} · ${site}`;
 const path = Astro.url.pathname;
-const nav = [
+const links = [
   { href: '/recipes/', label: 'Recipes' },
   { href: '/techniques/', label: 'Techniques' },
   { href: '/ingredients/', label: 'Ingredients' },
   { href: '/tags/', label: 'Tags' },
-  { href: '/book/', label: 'The book' },
+  { href: '/search/', label: 'Search' },
 ];
 const index = kind
   ? {
@@ -35,7 +37,7 @@ const index = kind
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="/favicon.ico" />
     <meta name="generator" content={Astro.generator} />
-    <meta name="theme-color" content="#fffdf9" />
+    <meta name="theme-color" content="#fbf8f2" />
     <title>{fullTitle}</title>
     {description && <meta name="description" content={description} />}
     <meta property="og:title" content={title} />
@@ -45,43 +47,24 @@ const index = kind
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
-    <header class="site-header">
-      <div class="wrap bar">
-        <a class="brand" href="/">Recipe Book</a>
-        <nav aria-label="Main">
-          <ul>
-            {
-              nav.map((item) => (
-                <li>
-                  <a href={item.href} aria-current={path.startsWith(item.href) ? 'page' : undefined}>
-                    {item.label}
-                  </a>
-                </li>
-              ))
-            }
-          </ul>
-        </nav>
-        <SiteSearch />
-      </div>
-    </header>
+    <TopBar active="list" bookHref={bookHref} />
     <main id="main" {...index}>
       <slot />
     </main>
     <footer class="site-footer">
       <div class="wrap foot">
-        <a class="brand" href="/">Recipe Book</a>
-        <p>Weighed in grams, charted step by step.</p>
         <ul>
           {
-            nav.map((item) => (
+            links.map((l) => (
               <li>
-                <a href={item.href}>{item.label}</a>
+                <a href={l.href} aria-current={path.startsWith(l.href) ? 'page' : undefined}>
+                  {l.label}
+                </a>
               </li>
             ))
           }
-          <li><a href="/search/">Search</a></li>
-          <li><a href="https://github.com/et-do/recipe-book">Source</a></li>
         </ul>
+        <a class="source" href="https://github.com/et-do/recipe-book">Source</a>
       </div>
     </footer>
   </body>
@@ -101,118 +84,35 @@ const index = kind
   .skip:focus {
     left: 0.5rem;
   }
-  .site-header {
-    position: sticky;
-    top: 0;
-    z-index: 40;
-    background: color-mix(in srgb, var(--bg) 92%, transparent);
-    backdrop-filter: blur(8px);
-    border-bottom: 1px solid var(--line);
-  }
-  .bar {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem 2rem;
-    padding-block: 0.8rem;
-  }
-  .brand {
-    font: 400 1.65rem/1 var(--serif);
-    letter-spacing: -0.01em;
-    color: var(--ink);
-    text-decoration: none;
-    white-space: nowrap;
-  }
-  nav {
-    margin-left: auto;
-  }
-  nav ul {
-    display: flex;
-    gap: 0.2rem 1.6rem;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  nav a {
-    color: var(--text);
-    text-decoration: none;
-    font-size: 0.92rem;
-    padding-block: 0.3rem;
-    white-space: nowrap;
-  }
-  nav a:hover {
-    color: var(--accent);
-  }
-  nav a[aria-current='page'] {
-    color: var(--accent);
-    box-shadow: inset 0 -1.5px var(--accent);
-  }
   main {
     flex: 1;
   }
   .site-footer {
-    margin-top: 6rem;
-    border-top: 1px solid var(--ink);
-    padding-block: 2.5rem 3rem;
-    font-size: 0.9rem;
-    color: var(--muted);
+    margin-top: 5rem;
+    border-top: 1px solid var(--line);
+    padding-block: 1.6rem 2rem;
+    font-size: 0.88rem;
   }
   .foot {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: baseline;
-    gap: 0.5rem 2rem;
-  }
-  .foot p {
-    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.6rem 1.5rem;
   }
   .foot ul {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem 1.2rem;
+    gap: 0.3rem 1.3rem;
     list-style: none;
     margin: 0;
     padding: 0;
   }
-  .foot ul a {
-    color: var(--text);
+  .foot a {
+    color: var(--muted);
     text-decoration: none;
   }
-  .foot ul a:hover {
-    color: var(--accent);
-  }
-
-  @media (max-width: 760px) {
-    .bar {
-      flex-wrap: wrap;
-      gap: 0.6rem 1rem;
-      padding-block: 0.7rem;
-    }
-    nav {
-      order: 3;
-      margin-left: 0;
-      width: 100%;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-    nav ul {
-      gap: 0.95rem;
-    }
-    nav a {
-      font-size: 0.86rem;
-    }
-    .bar > :global(.site-search) {
-      order: 2;
-      flex: 1;
-      min-width: 9rem;
-    }
-    .foot {
-      grid-template-columns: 1fr;
-    }
-  }
-  @media (max-width: 385px) {
-    /* The last item scrolls into view; fade the edge to show there's more. */
-    nav {
-      mask-image: linear-gradient(to right, #000 85%, transparent);
-    }
+  .foot a:hover,
+  .foot a[aria-current='page'] {
+    color: var(--ink);
   }
 </style>

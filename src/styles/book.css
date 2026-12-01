@@ -5,89 +5,86 @@
  */
 
 .book-app {
-  --desk: #2b2724;
-  --paper: #fffdf8;
+  --desk: var(--surface);
+  --paper: #fbf8f2;
+  --cover: #23372f;
+  --foil: #d8c89c;
   --flip: 0.85s;
   height: 100dvh;
   min-height: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 35%, #3a342e, var(--desk) 75%);
+  background-color: var(--surface);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   color: var(--ink);
 }
 
 /* ---------- chrome around the book ---------- */
 .book-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem 1.5rem;
-  padding: 0.7rem 1.2rem;
-  color: #ece5da;
-}
-.book-brand {
-  font: 400 1.45rem/1 var(--serif);
-  color: #ece5da;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.book-site {
-  margin-left: auto;
-  color: #ece5da;
-  font-size: 0.85rem;
-  white-space: nowrap;
+  padding: 0 var(--gutter);
 }
 .book-strip {
   display: none;
-  min-width: 0;
   gap: 0.4rem;
   overflow-x: auto;
   scrollbar-width: none;
+  min-width: 0;
+  padding-bottom: 0.4rem;
 }
 .book-strip a {
   flex: none;
   font-size: 0.8rem;
-  color: #ece5da;
+  color: var(--ink);
   text-decoration: none;
   padding: 0.25rem 0.75rem;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.2);
+  background: rgb(255 255 255 / 0.5);
+  border: 1px solid rgb(0 0 0 / 0.1);
   border-left: 4px solid var(--tab, #888);
 }
 .book-strip a[aria-current] {
-  background: #ece5da;
-  color: var(--ink);
-}
-body[data-mode='pad'] .book-bar {
-  flex-wrap: wrap;
+  background: var(--ink);
+  color: #fff;
 }
 body[data-mode='pad'] .book-strip {
   display: flex;
-  order: 3;
-  width: 100%;
+}
+.book-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--muted);
+  visibility: hidden;
+}
+body[data-at-cover] .book-hint {
+  visibility: visible;
 }
 .book-controls {
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 14px;
-  padding: 0.55rem 1rem calc(0.7rem + env(safe-area-inset-bottom));
-  color: #d5cdc1;
+  padding: 0.45rem 1rem calc(0.7rem + env(safe-area-inset-bottom));
+  color: var(--muted);
   font-size: 13px;
 }
 .book-controls button {
   font: 500 15px var(--sans);
   width: 42px;
   height: 36px;
-  color: #fff;
-  background: rgb(255 255 255 / 0.08);
-  border: 1px solid rgb(255 255 255 / 0.22);
+  color: var(--ink);
+  background: rgb(255 255 255 / 0.55);
+  border: 1px solid rgb(0 0 0 / 0.14);
   border-radius: 999px;
   cursor: pointer;
 }
+.book-controls button:hover:not(:disabled) {
+  background: #fff;
+}
 .book-controls button:disabled {
-  opacity: 0.3;
+  opacity: 0.35;
   cursor: default;
 }
 .book-controls span {
@@ -95,12 +92,8 @@ body[data-mode='pad'] .book-strip {
   text-align: center;
 }
 .book-noscript {
-  color: #ece5da;
   text-align: center;
   padding: 3rem 1rem;
-}
-.book-noscript a {
-  color: #fff;
 }
 
 /* ---------- stage, scaling, modes ---------- */
@@ -145,19 +138,34 @@ body[data-mode='pad'] .book-stage {
   height: var(--ph);
 }
 
-/* spread */
-.book {
+/* The shell slides (closed book centred, open book centred) and holds the
+   3D page stack with the coil and tabs flat on top of it. */
+.book-shell {
   position: relative;
-  width: calc(var(--pw) * 2);
-  height: var(--ph);
-  transform-style: preserve-3d;
   transition: transform var(--flip) ease;
 }
-.book.at-cover {
+.book-shell.spread {
+  width: calc(var(--pw) * 2);
+  height: var(--ph);
+  perspective: 3000px;
+}
+.book-shell.pad-shell {
+  width: var(--pw);
+  height: calc(var(--ph) + 26px);
+  perspective: 1400px;
+}
+.book-shell.at-cover {
   transform: translateX(calc(var(--pw) / -2));
 }
-.book.at-back {
+.book-shell.at-back {
   transform: translateX(calc(var(--pw) / 2));
+}
+
+/* spread */
+.book {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
 }
 .leaf {
   position: absolute;
@@ -185,11 +193,11 @@ body[data-mode='pad'] .book-stage {
 }
 .spread .face.front {
   border-radius: 0 5px 5px 0;
-  box-shadow: 4px 6px 24px rgb(0 0 0 / 0.35);
+  box-shadow: 4px 14px 30px rgb(60 45 20 / 0.22), 1px 2px 5px rgb(60 45 20 / 0.12);
 }
 .spread .face.back {
   border-radius: 5px 0 0 5px;
-  box-shadow: -4px 6px 24px rgb(0 0 0 / 0.35);
+  box-shadow: -4px 14px 30px rgb(60 45 20 / 0.22), -1px 2px 5px rgb(60 45 20 / 0.12);
 }
 .spread .face::after {
   content: '';
@@ -220,13 +228,13 @@ body[data-mode='pad'] .book-stage {
   background: linear-gradient(#fafafa, #b9b9b9 45%, #6a6a6a 75%, #3a3a3a);
   box-shadow: 0 2px 3px rgb(0 0 0 / 0.45);
 }
-.spread .coil {
+.book-shell.spread > .coil {
   left: calc(var(--pw) - 22px);
   top: 22px;
   width: 44px;
   height: calc(var(--ph) - 44px);
 }
-.spread .coil i {
+.book-shell.spread > .coil i {
   left: 3px;
   width: 38px;
   height: 7px;
@@ -281,9 +289,8 @@ body[data-mode='pad'] .book-stage {
 
 /* pad */
 .pad {
-  position: relative;
-  width: var(--pw);
-  height: calc(var(--ph) + 26px);
+  position: absolute;
+  inset: 0;
   transform-style: preserve-3d;
 }
 .sheet {
@@ -304,9 +311,13 @@ body[data-mode='pad'] .book-stage {
   opacity: 0;
   pointer-events: none;
 }
+.leaf:not(.top) .face,
+.sheet:not(.top) .face {
+  box-shadow: none !important;
+}
 .pad .face {
   border-radius: 0 0 5px 5px;
-  box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+  box-shadow: 0 14px 30px rgb(60 45 20 / 0.22), 0 2px 5px rgb(60 45 20 / 0.12);
 }
 .pad .face::after {
   content: '';
@@ -318,13 +329,13 @@ body[data-mode='pad'] .book-stage {
     radial-gradient(circle at 50% 13px, var(--desk) 0 4px, transparent 4.5px) 20px 0 / 20px 100% repeat-x,
     linear-gradient(rgb(0 0 0 / 0.1), transparent 34px);
 }
-.pad .coil {
+.pad-shell > .coil {
   left: 22px;
   top: 0;
   height: 44px;
   width: calc(var(--pw) - 44px);
 }
-.pad .coil i {
+.pad-shell > .coil i {
   top: 3px;
   width: 7px;
   height: 38px;
@@ -394,22 +405,42 @@ body[data-mode='pad'] .book-stage {
   margin: 0 0 6px;
 }
 .pg .h {
-  font: 400 30px/1 var(--serif);
+  font: 500 24px/1.15 var(--serif);
   margin: 0 0 16px;
-  letter-spacing: -0.01em;
 }
 .pg .title {
-  font: 400 60px/0.92 var(--serif);
-  letter-spacing: -0.025em;
+  font: 500 38px/1.05 var(--serif);
+  letter-spacing: -0.015em;
   margin: 4px 0 10px;
 }
 .mode-pad .pg .title {
-  font-size: 50px;
+  font-size: 34px;
 }
 .pg .headnote {
-  font: italic 19px/1.32 var(--serif);
-  color: #3a342d;
+  font: 400 15.5px/1.45 var(--serif);
+  color: #3d3a35;
   margin: 0 0 16px;
+}
+.open-recipe {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+  z-index: 6;
+  font: 500 11px/1 var(--sans);
+  color: var(--ink);
+  text-decoration: none;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+}
+.open-recipe:hover {
+  border-color: var(--ink);
+}
+/* A recipe's first page shows its title already; the running head would
+   collide with the Open recipe button. */
+.pg:has(.open-recipe) .run {
+  display: none;
 }
 .pg .body-text {
   font-size: 14px;
@@ -422,39 +453,58 @@ body[data-mode='pad'] .book-stage {
   padding-left: 18px;
 }
 
-/* cover, back cover */
+/* cover, back cover: green cloth; the cover shows the recipes' marks */
 .pg-cover,
 .pg-backcover {
-  background: var(--accent);
-  color: #fff4e8;
+  background-color: var(--cover);
+  color: var(--foil);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 64px 56px 56px 70px;
+  padding: 56px 48px 44px 64px;
   background-image:
-    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.025) 0 2px, transparent 2px 5px),
-    repeating-linear-gradient(-45deg, rgb(0 0 0 / 0.03) 0 2px, transparent 2px 5px);
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.02) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.06) 0 1px, transparent 1px 3px);
 }
 .pg-backcover {
   justify-content: flex-end;
 }
-.pg-cover .cover-title {
-  font: 400 104px/0.86 var(--serif);
-  letter-spacing: -0.03em;
-}
-.mode-pad .pg-cover .cover-title {
-  font-size: 84px;
-}
-.pg-cover p {
-  font: italic 24px/1.25 var(--serif);
-  margin: 18px 0 0;
-}
-.pg-cover small,
-.pg-backcover small {
-  font: 600 11px var(--sans);
-  letter-spacing: 0.24em;
+.cover-title {
+  font: 500 17px/1 var(--serif);
+  letter-spacing: 0.26em;
   text-transform: uppercase;
-  opacity: 0.85;
+}
+.cover-marks {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 2), 1fr);
+  align-content: center;
+  gap: 30px 24px;
+  padding: 30px 0;
+}
+.cover-marks figure {
+  margin: 0;
+}
+.cover-marks svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+.cover-marks figcaption {
+  font: 500 9.5px/1.35 var(--sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.8;
+  margin-top: 10px;
+}
+.cover-foot,
+.pg-backcover small {
+  display: flex;
+  justify-content: space-between;
+  font: 500 10px var(--sans);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.8;
 }
 
 /* endpaper */
@@ -478,8 +528,8 @@ body[data-mode='pad'] .book-stage {
   color: var(--muted);
 }
 .plate-count {
-  font: italic 32px/1.1 var(--serif);
-  margin: 8px 0 12px;
+  font: italic 400 24px/1.2 var(--serif);
+  margin: 8px 0 0;
 }
 .plate p {
   margin: 0;
@@ -532,12 +582,12 @@ body[data-mode='pad'] .book-stage {
   margin: 0;
 }
 .toc ol a {
-  font: 400 21px/1.2 var(--serif);
+  font: 400 17px/1.3 var(--serif);
   padding: 7px 0;
   border-bottom: 1px solid var(--line);
 }
 .chapter-list a {
-  font: 400 24px/1.15 var(--serif);
+  font: 500 19px/1.25 var(--serif);
   padding: 11px 0;
   border-bottom: 1px solid var(--line);
 }
@@ -560,20 +610,21 @@ body[data-mode='pad'] .book-stage {
   justify-content: flex-end;
 }
 .opener-no {
-  font: 400 150px/0.8 var(--serif);
-  opacity: 0.35;
+  font: 400 96px/0.9 var(--serif);
+  opacity: 0.4;
 }
 .opener-title {
-  font: 400 88px/0.9 var(--serif);
-  letter-spacing: -0.02em;
-  margin: 10px 0 14px;
+  font: 500 56px/1 var(--serif);
+  letter-spacing: -0.015em;
+  margin: 12px 0 12px;
 }
 .mode-pad .opener-title {
-  font-size: 72px;
+  font-size: 48px;
 }
 .pg-opener p {
-  font: italic 22px/1.3 var(--serif);
+  font: 400 17px/1.4 var(--serif);
   margin: 0;
+  opacity: 0.9;
 }
 
 /* photo page */
@@ -590,24 +641,29 @@ body[data-mode='pad'] .book-stage {
   inset: 0;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  padding: 56px 50px;
-  background-color: var(--c-bg);
-  color: var(--c-ink);
-  background-image:
-    radial-gradient(circle at 80% 18%, rgb(255 255 255 / 0.22), transparent 42%),
-    radial-gradient(circle at 10% 110%, rgb(0 0 0 / 0.14), transparent 50%);
+  padding: 52px 54px 54px 50px;
+  background: var(--paper);
 }
 .photo-cat {
-  font: 600 11px var(--sans);
-  letter-spacing: 0.22em;
+  font: 600 10px var(--sans);
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  opacity: 0.85;
+  color: var(--muted);
 }
-.photo-title {
-  font: 400 76px/0.9 var(--serif);
-  letter-spacing: -0.025em;
-  margin-top: 10px;
+.photo-mark {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+.photo-mark svg {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+.photo-cap {
+  font: italic 400 15px/1.45 var(--serif);
+  color: var(--muted);
+  max-width: 24em;
 }
 
 /* recipe intro */
@@ -627,7 +683,7 @@ body[data-mode='pad'] .book-stage {
 }
 .pg .facts dd {
   margin: 1px 0 0;
-  font: 400 21px/1.1 var(--serif);
+  font: 500 15px/1.2 var(--serif);
   color: var(--ink);
 }
 .pg .ing h4 {
@@ -670,7 +726,7 @@ body[data-mode='pad'] .book-stage {
   line-height: 1.5;
 }
 .pg .aside h5 {
-  font: 400 18px var(--serif);
+  font: 500 15px var(--serif);
   margin: 0 0 3px;
   color: var(--ink);
 }
@@ -708,10 +764,68 @@ body[data-mode='pad'] .book-stage {
   min-width: 7em;
   max-width: 10em;
 }
-/* The chart's small print (times, temperatures, notes) is in the method on
-   the facing page; leaving it out keeps the chart readable on a page. */
-.pg .chart :is(.detail, .note, .alt) {
+/* In the book the chart is the method for "Bring it together", so its
+   details (times, temperatures) stay; ingredient notes and spoon measures
+   are on the ingredients page. */
+.pg .chart :is(.note, .alt) {
   display: none;
+}
+.pg .chart .detail {
+  font-size: 0.78em;
+}
+.book-app .pg .chart-notes {
+  font-size: 12.5px;
+  line-height: 1.45;
+  margin-top: 12px;
+}
+.book-app .pg .chart-notes li {
+  grid-template-columns: 18px 1fr;
+  padding: 3px 0;
+}
+.book-app .pg .chart-notes li::before {
+  font-size: 10.5px;
+}
+.pg .prep {
+  list-style: none;
+  padding: 0;
+  margin: -6px 0 12px;
+  font: italic 400 13px/1.4 var(--serif);
+  color: var(--muted);
+}
+
+/* Ingredients you've ticked (here or on the recipe page). */
+.pg .ing li[data-tick] {
+  cursor: pointer;
+}
+.pg .ing li.ticked {
+  color: var(--muted);
+}
+.pg .ing li.ticked > * {
+  text-decoration: line-through;
+}
+
+/* "Then" (RecipeThen) at page size. */
+.book-app .pg .then li {
+  grid-template-columns: 26px 1fr;
+  padding: 8px 0;
+  font-size: 13px;
+}
+.book-app .pg .then li::before {
+  font-size: 17px;
+}
+.book-app .pg .then .row {
+  grid-template-columns: minmax(70px, 110px) 1fr 66px;
+  gap: 10px;
+}
+.book-app .pg .then .detail {
+  font-size: 12px;
+}
+.book-app .pg .then .tip {
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.book-app .pg .then .foot {
+  font-size: 12px;
 }
 .pg .chart .step {
   min-width: 0;
@@ -762,7 +876,7 @@ body[data-mode='pad'] .book-stage {
 
 /* method (RecipeMethod, resized for the page) */
 .book-app .pg .method h2 {
-  font: 400 30px/1 var(--serif);
+  font: 500 24px/1.15 var(--serif);
   margin: 0 0 6px;
 }
 .book-app .pg .method h3 {
@@ -777,10 +891,12 @@ body[data-mode='pad'] .book-stage {
   line-height: 1.42;
 }
 .book-app .pg .method ol li::before {
-  font-size: 24px;
+  font-size: 19px;
+  line-height: 1.2;
 }
 .book-app .pg .method .tip {
-  font-size: 15px;
+  font-size: 13px;
+  line-height: 1.45;
 }
 .book-app .pg .method .prep ul {
   margin-top: 6px;
@@ -791,11 +907,19 @@ body[data-mode='pad'] .book-stage {
 .pg-blank .lined {
   margin-top: 18px;
   height: 560px;
-  background: repeating-linear-gradient(transparent 0 31px, var(--line) 31px 32px);
+  /* 2px rules: thinner ones drop out when the page is scaled down. */
+  background: repeating-linear-gradient(transparent 0 30px, #e9e3d8 30px 32px);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .book-app {
     --flip: 0s;
   }
+}
+
+/* A section that carries on under the end of the previous one. */
+.pg .joined {
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
 }

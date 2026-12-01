@@ -4,7 +4,7 @@ My recipes, kept as plain Markdown and published as a wiki-style website with a
 flippable coil-bound book view.
 
 The site has recipe, technique, ingredient and tag pages, search, a
-servings scaler, and the book at `/book`.
+servings scaler. The home page is the book; the List (`/recipes/`) is the site.
 
 ## Commands
 

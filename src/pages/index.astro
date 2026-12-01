@@ -1,148 +1,231 @@
 ---
-import Base from '../layouts/Base.astro';
-import RecipeGrid from '../components/RecipeGrid.astro';
-import WikiList from '../components/WikiList.astro';
-import { categoryUrl, getIngredients, getRecipes, getTechniques, humanise, recipesByCategory, tagUrl } from '../lib/content';
-import { getTags } from '../lib/tags';
+/**
+ * The home page is the book: a coil-bound cookbook generated from the same
+ * content as the site (the "List"). This page renders the book's *source*: every section once, marked
+ * as a fixed page or as flowing content. src/scripts/book.ts lays it out
+ * into fixed-size pages in the browser (two-page spreads on wide screens,
+ * a top-bound notepad on narrow ones), pairs pages so each recipe opens on
+ * a left-hand page, numbers them, and wires up the contents, tabs and links.
+ */
+import '../styles/global.css';
+import '../styles/book.css';
+import BookRecipe from '../components/book/BookRecipe.astro';
+import RecipeMark from '../components/RecipeMark.astro';
+import TopBar from '../components/TopBar.astro';
+import { getIngredients, getTechniques, humanise, recipesByCategory } from '../lib/content';
+import { colourFor } from '../lib/categories';
+import { pageUrl } from '../lib/wiki/index';
 
-const groups = await recipesByCategory();
-const recipes = await getRecipes();
+const categories = await recipesByCategory();
 const techniques = await getTechniques();
 const ingredients = await getIngredients();
-const tags = await getTags();
+
+interface Chapter {
+  anchor: string;
+  label: string;
+  colour: { bg: string; ink: string };
+  lead: string;
+  entries: { anchor: string; title: string; note: string }[];
+}
+
+const chapters: Chapter[] = [
+  ...categories.map(([category, recipes]) => ({
+    anchor: category,
+    label: humanise(category),
+    colour: colourFor(category),
+    lead: `${recipes.length} ${recipes.length === 1 ? 'recipe' : 'recipes'}`,
+    entries: recipes.map((r) => ({ anchor: r.id, title: r.data.title, note: r.data.description })),
+  })),
+  ...(techniques.length
+    ? [
+        {
+          anchor: 'techniques',
+          label: 'Techniques',
+          colour: { bg: '#2f2a25', ink: '#f6efe4' },
+          lead: 'Methods the recipes share',
+          entries: techniques.map((t) => ({ anchor: t.id, title: t.data.title, note: t.data.description ?? '' })),
+        },
+      ]
+    : []),
+  ...(ingredients.length
+    ? [
+        {
+          anchor: 'ingredients',
+          label: 'Ingredients',
+          colour: { bg: '#e8dcc6', ink: '#2a1f10' },
+          lead: 'What things are and what to swap them for',
+          entries: ingredients.map((i) => ({ anchor: i.id, title: i.data.title, note: i.data.description ?? '' })),
+        },
+      ]
+    : []),
+];
+const allRecipes = categories.flatMap(([, rs]) => rs);
+const recipeCount = allRecipes.length;
+// The cover shows the marks of the recipes inside (up to a page's worth).
+const coverMarks = allRecipes.slice(0, 24);
+const coverCols = coverMarks.length <= 2 ? 2 : coverMarks.length <= 6 ? 3 : 4;
+const tabs = chapters.map((c) => ({ anchor: c.anchor, label: c.label, bg: c.colour.bg, ink: c.colour.ink }));
 ---
 
-<Base title="Recipe Book" description="Recipes weighed in grams and charted step by step.">
-  <section class="wrap masthead">
-    <p class="kicker">{recipes.length} {recipes.length === 1 ? 'recipe' : 'recipes'} · {techniques.length} techniques</p>
-    <h1>Recipe Book</h1>
-    <p class="lead">
-      Weighed in grams, charted step by step. Every recipe shows what comes together when, and how long the rest takes.
-    </p>
-    <form class="big-search" action="/search/" role="search">
-      <label for="home-q" class="visually-hidden">Search</label>
-      <input id="home-q" name="q" type="search" placeholder="Search recipes, techniques, ingredients…" />
-      <button class="button" type="submit">Search</button>
-    </form>
-    <p class="open-book"><a href="/book/">Open the book →</a> <span class="muted">Every recipe as a coil-bound book you can flip through.</span></p>
-  </section>
-
-  {
-    groups.length === 0 ? (
-      <p class="wrap muted">No recipes yet.</p>
-    ) : (
-      groups.map(([category, list]) => (
-        <section class="wrap block">
-          <div class="section-head">
-            <h2>
-              <a href={categoryUrl(category)}>{humanise(category)}</a>
-            </h2>
-            <a href={categoryUrl(category)}>
-              {list.length} {list.length === 1 ? 'recipe' : 'recipes'} →
+<html lang="en-CA">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="icon" href="/favicon.ico" />
+    <title>Recipe Book</title>
+    <meta name="description" content="Recipes weighed in grams and charted step by step, as a book you can flip through." />
+    <meta name="theme-color" content="#e6e1d8" />
+  </head>
+  <body class="book-app">
+    <TopBar active="book" tone="desk" />
+    <div class="book-bar">
+      <nav class="book-strip" aria-label="Chapters" data-strip>
+        <a href="#contents" data-goto="contents">Contents</a>
+        {
+          tabs.map((t) => (
+            <a href={`#${t.anchor}`} data-goto={t.anchor} style={`--tab:${t.bg}`}>
+              {t.label}
             </a>
-          </div>
-          <RecipeGrid recipes={list} showCategory={false} />
-        </section>
-      ))
-    )
-  }
+          ))
+        }
+      </nav>
+    </div>
 
-  <section class="wrap block split">
-    {
-      techniques.length > 0 && (
-        <div>
-          <div class="section-head">
-            <h2>
-              <a href="/techniques/">Techniques</a>
-            </h2>
-          </div>
-          <WikiList kind="technique" pages={techniques} />
+    <div class="book-stage" data-stage aria-roledescription="book" aria-live="polite">
+      <div class="book-fit" data-fit></div>
+      <noscript><p class="book-noscript">The book needs JavaScript. <a href="/recipes/">Browse the recipes</a> instead.</p></noscript>
+    </div>
+
+    <p class="book-hint">Click the cover to open · arrow keys or swipe to turn · tabs jump to a chapter</p>
+    <div class="book-controls">
+      <button type="button" data-prev aria-label="Previous page">←</button>
+      <span data-where aria-live="polite"></span>
+      <button type="button" data-next aria-label="Next page">→</button>
+    </div>
+
+    <!-- Book source: laid out into pages by src/scripts/book.ts. -->
+    <div class="book-source" data-source data-tabs={JSON.stringify(tabs)} hidden>
+      <section data-page="fixed" data-kind="cover" data-name="Cover" data-url="/">
+        <div class="cover-title">Recipe Book</div>
+        <div class="cover-marks" style={`--cols:${coverCols}`}>
+          {
+            coverMarks.map((e, i) => (
+              <figure>
+                <RecipeMark recipe={e.data} tint="var(--foil)" ink="var(--foil)" tintOpacity={0.35} />
+                <figcaption>
+                  {String(i + 1).padStart(2, '0')} · {e.data.title}
+                </figcaption>
+              </figure>
+            ))
+          }
         </div>
-      )
-    }
-    {
-      ingredients.length > 0 && (
-        <div>
-          <div class="section-head">
-            <h2>
-              <a href="/ingredients/">Ingredients</a>
-            </h2>
-          </div>
-          <WikiList kind="ingredient" pages={ingredients} />
+        <div class="cover-foot">
+          <span>
+            {recipeCount} {recipeCount === 1 ? 'recipe' : 'recipes'}
+          </span>
+          <span>Vol. 1</span>
         </div>
-      )
-    }
-    {
-      tags.length > 0 && (
-        <div>
-          <div class="section-head">
-            <h2>
-              <a href="/tags/">Tags</a>
-            </h2>
-          </div>
-          <ul class="pills">
-            {tags.map((t) => (
-              <li>
-                <a class="pill" href={tagUrl(t.tag)}>
-                  {t.tag.replace(/-/g, ' ')} <span class="count">{t.recipes.length + t.pages.length}</span>
+      </section>
+
+      <section data-page="fixed" data-kind="endpaper" data-name="Endpaper" data-url="/">
+        <div class="plate">
+          <div class="kicker">From the kitchen of</div>
+          <div class="plate-count">the owner</div>
+        </div>
+      </section>
+
+      <section data-page="flow" data-kind="contents" data-anchor="contents" data-name="Contents" data-url="/recipes/">
+        <p class="kicker">Contents</p>
+        <h2 class="h">What's inside</h2>
+        <ol class="toc">
+          {
+            chapters.map((c) => (
+              <li class="toc-chapter">
+                <a href={`#${c.anchor}`} data-goto={c.anchor}>
+                  <span class="toc-dot" style={`background:${c.colour.bg}`} />
+                  {c.label}
+                  <span class="toc-fill" />
+                  <em data-page-of={c.anchor} />
                 </a>
+                <ol>
+                  {c.entries.map((e) => (
+                    <li>
+                      <a href={`#${e.anchor}`} data-goto={e.anchor}>
+                        {e.title}
+                        <span class="toc-fill" />
+                        <em data-page-of={e.anchor} />
+                      </a>
+                    </li>
+                  ))}
+                </ol>
               </li>
-            ))}
-          </ul>
-        </div>
-      )
-    }
-  </section>
-</Base>
+            ))
+          }
+        </ol>
+      </section>
 
-<style>
-  .masthead {
-    padding-block: clamp(3rem, 9vw, 7rem) clamp(2rem, 5vw, 4rem);
-  }
-  .masthead h1 {
-    font-size: clamp(4rem, 13vw, 10rem);
-  }
-  .big-search {
-    display: flex;
-    gap: 0.5rem;
-    max-width: 36rem;
-  }
-  .big-search input {
-    flex: 1;
-    min-width: 0;
-    font: 400 1rem var(--sans);
-    padding: 0.75rem 1.1rem;
-    border: 1px solid var(--ink);
-    border-radius: 999px;
-    background: #fff;
-  }
-  .big-search input:focus {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-  }
-  .open-book {
-    margin: 1.4rem 0 0;
-    font-size: 0.95rem;
-  }
-  .open-book a {
-    font-weight: 600;
-  }
-  .block {
-    margin-top: 4.5rem;
-  }
-  .section-head h2 a {
-    color: inherit;
-    text-decoration: none;
-  }
-  .section-head h2 a:hover {
-    color: var(--accent);
-  }
-  .split {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-    gap: 3rem;
-  }
-  .split .section-head h2 {
-    font-size: 1.8rem;
-  }
-</style>
+      {
+        chapters.map((c) => (
+          <>
+            <section
+              data-page="fixed"
+              data-kind="opener"
+              data-start="left"
+              data-anchor={c.anchor}
+              data-chapter={c.anchor}
+              data-name={c.label}
+              data-url={c.anchor === 'techniques' || c.anchor === 'ingredients' ? `/${c.anchor}/` : `/categories/${c.anchor}/`}
+              style={`--c-bg:${c.colour.bg};--c-ink:${c.colour.ink}`}
+            >
+              <div class="opener-no">{String(chapters.indexOf(c) + 1).padStart(2, '0')}</div>
+              <div class="opener-title">{c.label}</div>
+              <p>{c.lead}</p>
+            </section>
+            <section data-page="flow" data-kind="chapter" data-chapter={c.anchor} data-name={c.label}>
+              <p class="kicker">In this chapter</p>
+              <h2 class="h">{c.label}</h2>
+              <ol class="toc chapter-list">
+                {c.entries.map((e) => (
+                  <li>
+                    <a href={`#${e.anchor}`} data-goto={e.anchor}>
+                      <span class="cl-text">
+                        {e.title}
+                        {e.note && <small>{e.note}</small>}
+                      </span>
+                      <em data-page-of={e.anchor} />
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </section>
+            {categories.find(([cat]) => cat === c.anchor)?.[1].map((entry) => <BookRecipe entry={entry} />)}
+            {(c.anchor === 'techniques' ? techniques : c.anchor === 'ingredients' ? ingredients : []).map((w) => (
+              <section
+                data-page="flow"
+                data-kind="wiki"
+                data-start="new"
+                data-anchor={w.id}
+                data-chapter={c.anchor}
+                data-name={w.data.title}
+                data-url={pageUrl(c.anchor === 'techniques' ? 'technique' : 'ingredient', w.id)}
+              >
+                <p class="kicker">{c.label.replace(/s$/, '')}</p>
+                <h2 class="title">{w.data.title}</h2>
+                {w.data.description && <p class="headnote">{w.data.description}</p>}
+                <div class="body-text" set:html={w.rendered?.html ?? ''} />
+              </section>
+            ))}
+          </>
+        ))
+      }
+
+      <section data-page="fixed" data-kind="backcover" data-start="left" data-name="Back cover" data-url="/">
+        <small>Recipe Book · Vol. 1</small>
+      </section>
+    </div>
+
+    <script>
+      import '../scripts/book';
+    </script>
+  </body>
+</html>

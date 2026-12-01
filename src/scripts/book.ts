@@ -21,7 +21,7 @@ const CANVAS: Record<Mode, { w: number; h: number }> = {
 };
 /** Containers whose children can be split across pages. */
 const SPLITTABLE =
-  'section.method, .phase, ol, ul, .ing, .ing-group, .aside, .body-text, .tl, .toc-chapter, .fitw, .chart-scroll, table.chart, table.chart > tbody';
+  'section.method, .phase, ol, ul, .ing, .ing-group, .aside, .body-text, .tl, .toc-chapter, .fitw, .chart-scroll, table.chart, table.chart > tbody, .then';
 /** Never leave these at the bottom of a page without what follows them. */
 const KEEP_WITH_NEXT = 'h2, h3, h4, h5, .kicker, .tl h4';
 /** Pages without a page number. */
@@ -37,6 +37,8 @@ interface Page {
   url: string;
   chapter: string | undefined;
   anchor: string | undefined;
+  /** A page a flowing section ran onto (not where it started). */
+  continued?: boolean;
 }
 
 interface Tab {
@@ -53,7 +55,7 @@ const fit = $('[data-fit]');
 const where = $('[data-where]');
 const prev = $<HTMLButtonElement>('[data-prev]');
 const next = $<HTMLButtonElement>('[data-next]');
-const siteLink = $<HTMLAnchorElement>('[data-site-link]');
+const siteLink = $<HTMLAnchorElement>('[data-switch="list"]');
 const strip = $('[data-strip]');
 const tabs: Tab[] = JSON.parse(source.dataset.tabs ?? '[]');
 const sections = [...source.querySelectorAll<HTMLElement>(':scope > section')];
@@ -71,6 +73,9 @@ const overflows = (pg: HTMLElement) => pg.scrollHeight > pg.clientHeight + 1 || 
 function newPage(section: HTMLElement, kind: string): { pg: HTMLElement; content: HTMLElement } {
   const pg = document.createElement('div');
   pg.className = `pg pg-${kind}`;
+  // Which recipe this page belongs to, for ingredient ticks.
+  const recipe = /^\/recipes\/([^/]+)\/$/.exec(section.dataset.url ?? '')?.[1];
+  if (recipe) pg.dataset.recipe = recipe;
   const style = section.getAttribute('style');
   if (style) pg.setAttribute('style', style);
   const content = document.createElement('div');
@@ -114,6 +119,13 @@ function moveLast(src: HTMLElement, dst: HTMLElement): boolean {
     for (const el of path.reverse()) if (!el.firstElementChild) el.remove();
     return true;
   }
+}
+
+/** How much of a page its content fills, 0 to 1. */
+function fill(pg: HTMLElement): number {
+  const last = pg.querySelector('.content')?.lastElementChild as HTMLElement | null;
+  if (!last) return 0;
+  return (last.offsetTop + last.offsetHeight) / pg.clientHeight;
 }
 
 /** The deepest last element of a page's content (what a reader sees last). */
@@ -219,14 +231,42 @@ function paginate(m: Mode): Page[] {
     // Spreads: index 0 is the cover (right); odd indexes are left-hand pages.
     if (m === 'spread' && s.dataset.start === 'left' && out.length % 2 === 0) out.push(blank(s));
 
-    const first = newPage(s, kind);
-    for (const child of s.children) first.content.append(child.cloneNode(true));
-    measure.append(first.pg);
-    fitWide(first.pg);
-    // A chart that runs onto a second page should face its continuation
-    // across one spread, not hide it overleaf: start it on a left-hand page.
-    if (m === 'spread' && kind === 'glance' && overflows(first.pg) && out.length % 2 === 0) out.push(blank(s));
-    out.push({ el: first.pg, ...meta, anchor: s.dataset.anchor });
+    // A section that would start a new page carries on instead when the page
+    // before is just the tail end of the same recipe's previous section
+    // (less than half full), rather than leaving that page nearly empty.
+    const prev = out[out.length - 1];
+    const join =
+      s.dataset.page === 'flow' &&
+      // On a phone there are no left-hand pages, so "start on the left" can join too.
+      (s.dataset.start === 'new' || (s.dataset.start === 'left' && m === 'pad' && kind !== 'photo' && kind !== 'opener')) &&
+      prev?.continued === true &&
+      prev.el.dataset.recipe !== undefined &&
+      prev.el.dataset.recipe === newPage(s, kind).pg.dataset.recipe &&
+      fill(prev.el) < 0.5;
+
+    let first: { pg: HTMLElement; content: HTMLElement };
+    if (join) {
+      first = { pg: prev.el, content: prev.el.querySelector<HTMLElement>('.content')! };
+      // The running head already names the recipe; skip the section's kicker.
+      let lead = true;
+      for (const child of s.children) {
+        if (child.matches('.kicker')) continue;
+        const copy = child.cloneNode(true) as HTMLElement;
+        if (lead) copy.classList.add('joined'); // a rule above where it joins
+        lead = false;
+        first.content.append(copy);
+      }
+      fitWide(first.pg);
+    } else {
+      first = newPage(s, kind);
+      for (const child of s.children) first.content.append(child.cloneNode(true));
+      measure.append(first.pg);
+      fitWide(first.pg);
+      // A chart that runs onto a second page should face its continuation
+      // across one spread, not hide it overleaf: start it on a left-hand page.
+      if (m === 'spread' && kind === 'glance' && overflows(first.pg) && out.length % 2 === 0) out.push(blank(s));
+      out.push({ el: first.pg, ...meta, anchor: s.dataset.anchor });
+    }
 
     if (s.dataset.page !== 'flow') continue;
     let cur = first;
@@ -251,7 +291,7 @@ function paginate(m: Mode): Page[] {
       }
       mendTables(cur.pg, cont.pg);
       fitWide(cont.pg);
-      out.push({ el: cont.pg, ...meta, anchor: undefined });
+      out.push({ el: cont.pg, ...meta, anchor: undefined, continued: true });
       cur = cont;
     }
   }
@@ -299,9 +339,15 @@ function build(m: Mode) {
   document.body.dataset.mode = m;
 
   if (m === 'spread') {
+    // The shell holds the 3D page stack plus the coil and tabs, which sit
+    // flat on top of it: inside the 3D space, pages turning through the
+    // coil's plane would make it flicker.
+    const shell = document.createElement('div');
+    shell.className = 'book-shell spread';
+    shell.innerHTML = `<div class="coil">${rings(Math.floor((h - 44) / 20) + 1, true)}</div>`;
     const book = document.createElement('div');
     book.className = 'book spread';
-    book.innerHTML = `<div class="coil">${rings(Math.floor((h - 44) / 20) + 1, true)}</div>`;
+    shell.prepend(book);
     for (let i = 0; i < pages.length; i += 2) {
       const leaf = document.createElement('div');
       leaf.className = 'leaf';
@@ -327,14 +373,17 @@ function build(m: Mode) {
       a.style.cssText = `--tab:${t.bg};--tab-ink:${t.ink};top:${tabTop}px;height:${height}px`;
       tabTop += height + 8;
       a.innerHTML = `<span>${t.label}</span>`;
-      book.append(a);
+      shell.append(a);
     });
-    fit.append(book);
+    fit.append(shell);
     units = [...book.querySelectorAll<HTMLElement>('.leaf')];
   } else {
+    const shell = document.createElement('div');
+    shell.className = 'book-shell pad-shell';
+    shell.innerHTML = `<div class="coil">${rings(Math.floor((w - 44) / 20) + 1, false)}</div>`;
     const pad = document.createElement('div');
     pad.className = 'pad';
-    pad.innerHTML = `<div class="coil">${rings(Math.floor((w - 44) / 20) + 1, false)}</div>`;
+    shell.prepend(pad);
     for (const p of pages) {
       const sheet = document.createElement('div');
       sheet.className = 'sheet';
@@ -344,12 +393,13 @@ function build(m: Mode) {
       sheet.append(face);
       pad.append(sheet);
     }
-    fit.append(pad);
+    fit.append(shell);
     units = [...pad.querySelectorAll<HTMLElement>('.sheet')];
   }
+  paintTicks();
   units.forEach((u, i) =>
     u.addEventListener('click', (e) => {
-      if ((e.target as HTMLElement).closest('a, button')) return;
+      if ((e.target as HTMLElement).closest('a, button, [data-tick]')) return;
       go(mode === 'spread' && i < pos ? -1 : 1);
     }),
   );
@@ -376,6 +426,8 @@ function currentAnchor(): string | undefined {
 function render(moving?: HTMLElement) {
   units.forEach((u, i) => {
     u.classList.toggle('flipped', i < pos);
+    // Only the pages you can see cast shadows; a stack of shadows looks muddy.
+    u.classList.toggle('top', mode === 'spread' ? i === pos || i === pos - 1 : i === pos);
     u.style.zIndex = String(mode === 'spread' ? (i < pos ? 10 + i : 10 + units.length - i) : units.length - i);
   });
   if (moving) {
@@ -401,13 +453,14 @@ function render(moving?: HTMLElement) {
   const names = [...new Set(shown.map((p) => p.name).filter(Boolean))];
   where.textContent = names.join(' · ');
   const main = shown[shown.length - 1]!;
-  siteLink.href = shown.find((p) => p.url !== '/')?.url ?? main.url;
+  siteLink.href = shown.find((p) => p.url !== '/')?.url ?? (main.url === '/' ? '/recipes/' : main.url);
   const chapter = shown.find((p) => p.chapter)?.chapter;
   for (const a of document.querySelectorAll<HTMLElement>('.edge-tab, [data-strip] a')) {
     a.toggleAttribute('aria-current', a.dataset.goto === chapter || (!chapter && a.dataset.goto === 'contents' && pos > 0));
   }
   prev.disabled = pos === 0;
   next.disabled = pos === maxPos();
+  document.body.toggleAttribute('data-at-cover', pos === 0);
   const anchor = currentAnchor();
   const hash = anchor ? `#${anchor}` : '';
   if (location.hash !== hash) history.replaceState(null, '', hash || location.pathname);
@@ -452,6 +505,42 @@ function goto(anchor: string, push: boolean): boolean {
   return true;
 }
 
+// ---------- ingredient ticks (shared with the recipe page) ----------
+
+function readTicks(recipe: string): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(`ticks:${recipe}`) ?? '[]'));
+  } catch {
+    return new Set();
+  }
+}
+
+function paintTicks() {
+  const cache = new Map<string, Set<string>>();
+  for (const el of fit.querySelectorAll<HTMLElement>('[data-tick]')) {
+    const recipe = el.closest<HTMLElement>('.pg')?.dataset.recipe;
+    if (!recipe) continue;
+    if (!cache.has(recipe)) cache.set(recipe, readTicks(recipe));
+    el.classList.toggle('ticked', cache.get(recipe)!.has(el.dataset.tick!));
+  }
+}
+
+function onTick(e: MouseEvent) {
+  const el = (e.target as HTMLElement).closest<HTMLElement>('[data-tick]');
+  const recipe = el?.closest<HTMLElement>('.pg')?.dataset.recipe;
+  if (!el || !recipe || (e.target as HTMLElement).closest('a')) return;
+  const ticks = readTicks(recipe);
+  if (ticks.has(el.dataset.tick!)) ticks.delete(el.dataset.tick!);
+  else ticks.add(el.dataset.tick!);
+  try {
+    if (ticks.size) localStorage.setItem(`ticks:${recipe}`, JSON.stringify([...ticks]));
+    else localStorage.removeItem(`ticks:${recipe}`);
+  } catch {
+    /* storage unavailable: the tick just isn't remembered */
+  }
+  paintTicks();
+}
+
 // ---------- fitting to the window ----------
 
 function layout() {
@@ -462,6 +551,9 @@ function layout() {
   const padScale = Math.min(w / CANVAS.pad.w, h / (CANVAS.pad.h + COIL_GAP));
   const want: Mode = padScale > spreadScale * 1.4 ? 'pad' : 'spread';
   if (want !== mode) {
+    // The chapter strip appears in pad mode and changes the room left for the
+    // book, so measure again once this layout has applied.
+    requestAnimationFrame(layout);
     const keep = mode ? currentAnchor() : location.hash.slice(1) || undefined;
     build(want);
     pos = 0;
@@ -490,6 +582,8 @@ function onLink(e: MouseEvent) {
   }
   // In-text links to recipes, techniques and ingredients stay in the book.
   const m = /^\/(?:recipes|techniques|ingredients)\/([^/]+)\/$/.exec(a.getAttribute('href') ?? '');
+  // "Open recipe" deliberately leaves the book for the recipe's own page.
+  if (a.classList.contains('open-recipe')) return;
   if (m && goto(m[1]!, true)) e.preventDefault();
 }
 
@@ -500,6 +594,9 @@ function start() {
   prev.addEventListener('click', () => go(-1));
   next.addEventListener('click', () => go(1));
   stage.addEventListener('click', onLink);
+  stage.addEventListener('click', onTick);
+  // Ticks made on a recipe page in another tab show up when you come back.
+  addEventListener('focus', paintTicks);
   strip.addEventListener('click', onLink);
   addEventListener('popstate', () => {
     const a = location.hash.slice(1);

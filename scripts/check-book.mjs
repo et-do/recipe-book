@@ -31,7 +31,7 @@ try {
     const page = await browser.newPage({ viewport: { width: w, height: h } });
     page.on('pageerror', (e) => fail(size, `script error: ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && fail(size, `console error: ${m.text()}`));
-    await page.goto(`${base}/book/`, { waitUntil: 'networkidle' });
+    await page.goto(`${base}/`, { waitUntil: 'networkidle' });
     await page.waitForFunction(() => window.__book && window.__book.pages.length > 0, null, { timeout: 20000 });
     const book = await page.evaluate(() => window.__book);
     console.log(`${size}: ${book.mode}, ${book.pages.length} pages, ${Object.keys(book.anchors).length} anchors`);

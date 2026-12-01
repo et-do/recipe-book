@@ -57,9 +57,17 @@ The site splits the steps in two, with nothing extra to write:
   the page offers a start time and works out the clock time of each step,
   counting back from `time.total`.
 
-The written method shows the same two phases. The ingredient list is
-grouped by named sub-assembly (a step with an `id`, such as `tangzhong`),
-so naming sub-assemblies well gives the list good headings.
+Each thing is shown once. Amounts live in the ingredient list (and the
+chart); written steps name ingredients without repeating amounts. On the
+recipe page, "Bring it together" can be read as steps or as the chart, and
+each step's `note` shows under the step, or as a numbered note under the
+chart. "Then" is the timeline, with each step's `detail` and `note` under
+its bar. The book uses the chart for "Bring it together".
+
+The ingredient list is grouped by named sub-assembly (a step with an `id`,
+such as `tangzhong`), so naming sub-assemblies well gives the list good
+headings. Ticking an ingredient on the recipe page or tapping it in the book
+is remembered in that browser and shared between the two.
 (The sketch above is rough; the site renders the real thing.)
 
 ## Frontmatter

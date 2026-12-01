@@ -2,7 +2,7 @@
 import type { GetStaticPaths } from 'astro';
 import Base from '../../layouts/Base.astro';
 import PageHead from '../../components/PageHead.astro';
-import RecipeGrid from '../../components/RecipeGrid.astro';
+import RecipeRows from '../../components/RecipeRows.astro';
 import WikiList from '../../components/WikiList.astro';
 import { getTags, type TagGroup } from '../../lib/tags';
 
@@ -24,7 +24,7 @@ const ingredients = group.pages.filter((p) => p.collection === 'ingredients');
         <div class="section-head">
           <h2>Recipes</h2>
         </div>
-        <RecipeGrid recipes={group.recipes} />
+        <RecipeRows recipes={group.recipes} />
       </section>
     )
   }

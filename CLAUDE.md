@@ -1,8 +1,8 @@
 # recipe-book
 
 A personal recipe collection. Recipes are Markdown files in `content/`; Astro
-builds them into a static wiki-style site and a flippable coil-bound book
-(`/book`), deployed to GitHub Pages.
+builds them into a flippable coil-bound book (the home page) and a
+wiki-style site behind it, deployed to GitHub Pages.
 
 Refer to the repo's owner as "the owner". Don't write their name, domain,
 accounts or other personal details into repo files.
@@ -12,22 +12,29 @@ it from git (`git fetch`, `git status`, `git log origin/main`) and the code.
 
 ## Direction
 
-- **Design: editorial cookbook** (chosen by the owner from three
-  mockups). Instrument Serif display type, Inter for text and numbers, warm
-  paper, one accent colour, a colour per category (`src/lib/categories.ts`).
-  Tokens and shared patterns are in `src/styles/global.css`. Keep it clean,
-  searchable, navigable, fast and intuitive; for new design work, show the
-  owner options as screenshots before building.
-- **Book** (`/book`): coil binder centred in the window, 3D page turns,
-  keyboard / swipe / click, fore-edge chapter tabs, linked contents,
-  `#slug` addresses. Two spreads per recipe (photo | intro, chart |
-  method). On narrow screens it becomes a top-bound notepad. It must work
-  for any recipe from the YAML alone: pages are laid out in the browser
-  (`src/scripts/book.ts`) from source rendered by `src/pages/book.astro`,
-  and `npm run check:book` (CI, on real content and on the test fixtures
-  in `test/fixtures/content`) fails if any page overflows or a chart
-  becomes too small to read. When the book changes, run it and look at
-  the screenshots it can save (`--shots <dir>`).
+- **The book is the home page** (`/`); the site is the **List**
+  (`/recipes/`, with recipe, technique, ingredient, tag and search pages).
+  A **Book | List** switch on every page (`src/components/TopBar.astro`)
+  keeps your place both ways: a recipe page's Book goes to `/#slug`, and in
+  the book List goes to the page for the spread you're on. `/book/` only
+  redirects to `/` (keeping the `#slug`).
+- **Look: quiet type, the recipes carry the personality.** Literata for
+  titles and text, Inter for interface and numbers, warm paper, deep green
+  accent (the book's cloth cover). Each recipe has a **mark**, its chart
+  drawn small (`src/lib/recipe/mark.ts`, `RecipeMark.astro`): on the cover,
+  in the List, and in place of a photo. No slogans, no repeated titles, one
+  search box. The owner rejected an "editorial magazine" look as
+  derivative; avoid stock design tropes and filler. For new design work,
+  show the owner screenshots before building.
+- **Book**: coil binder, 3D page turns, keyboard / swipe / click,
+  fore-edge chapter tabs, linked contents, `#slug` addresses. Two spreads
+  per recipe (mark or photo | intro, chart | method). On narrow screens a
+  top-bound notepad. It must work for any recipe from the YAML alone: pages
+  are laid out in the browser (`src/scripts/book.ts`) from source rendered
+  by `src/pages/index.astro`, and `npm run check:book` (CI, on real content
+  and on the test fixtures in `test/fixtures/content`) fails if any page
+  overflows or a chart becomes too small to read. When the book changes,
+  run it and look at the screenshots it can save (`--shots <dir>`).
 
 ## What the owner wants
 
@@ -57,7 +64,7 @@ it from git (`git fetch`, `git status`, `git log origin/main`) and the code.
     src/lib/recipe/          schema, step rules, chart layout, phases, groups, scaling (tested)
     src/lib/wiki/            [[link]] resolution and Markdown plugins (tested)
     src/components/, src/pages/, src/layouts/, src/styles/   the site
-    src/pages/book.astro, src/scripts/book.ts, src/styles/book.css   the book
+    src/pages/index.astro, src/scripts/book.ts, src/styles/book.css   the book (home page)
     scripts/                 screenshot, scratch-content check, book check
     test/fixtures/content/   awkward recipes for the book check; never published
     .devcontainer/           dev environment
