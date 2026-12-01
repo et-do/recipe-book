@@ -17,7 +17,10 @@ to read).
   is not part of the id, so a recipe can move category without breaking
   links. Two recipes with the same slug fail the build, even in different
   folders.
-- An optional photo sits next to it as `<slug>.jpg` (not wired up yet).
+- An optional photo sits next to it with the same name: `<slug>.jpg` (or
+  `.jpeg`, `.png`, `.webp`). The site resizes and compresses it at build
+  time, so drop in the original. Without one, the recipe gets a panel in its
+  category's colour.
 
 ## The recipe chart
 
@@ -41,6 +44,22 @@ the rows it combines, reading left to right in time.
     +----------------------------+------------------+------+-------+
 
 The chart is **generated** from `ingredients` + `steps`; nobody draws it by hand.
+
+### Two phases, worked out from the steps
+
+The site splits the steps in two, with nothing extra to write:
+
+- **Bring it together**: every step up to the last one that adds something
+  (an ingredient or a named sub-assembly). This is what the chart draws.
+- **Then**: the steps after it, which all work on the finished mixture
+  (proof, shape, bake, cool). These become a timeline whose bars are to
+  scale, using each step's `minutes`. When every "Then" step has `minutes`,
+  the page offers a start time and works out the clock time of each step,
+  counting back from `time.total`.
+
+The written method shows the same two phases. The ingredient list is
+grouped by named sub-assembly (a step with an `id`, such as `tangzhong`),
+so naming sub-assemblies well gives the list good headings.
 (The sketch above is rough; the site renders the real thing.)
 
 ## Frontmatter
@@ -140,6 +159,7 @@ Step fields:
 | `use`    | no       | Ingredient ids and named step results added now.         |
 | `detail` | no       | Small print under the action: time, temperature, cue.   |
 | `note`   | no       | A sentence or two for the written method: what to look for, why. Can contain `[[links]]`. Not shown in the chart. |
+| `minutes` | no      | How long the step takes, whole minutes. Drives the timeline; give it to every step after the last ingredient goes in. |
 | `start`  | no       | `true` begins a sub-assembly.                            |
 | `id`     | no       | Names this step's result so a later step can `use` it.  |
 
@@ -237,4 +257,5 @@ info, so recipes only carry what is specific to them.
 - Scaled quantities from `yield`: the recipe page's scaler multiplies every
   `qty` (rounded to whole grams from 10 g, one decimal below), hides `alt`
   measures while scaled, and keeps the choice in the URL (`?makes=1`).
-- The chart, the ingredient checklist, and the book page.
+- The two phases, the chart, the timeline and clock times, the ingredient
+  groups and checklist, and the book pages.

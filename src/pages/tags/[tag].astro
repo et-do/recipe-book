@@ -1,8 +1,9 @@
 ---
 import type { GetStaticPaths } from 'astro';
 import Base from '../../layouts/Base.astro';
-import RecipeList from '../../components/RecipeList.astro';
-import { pageUrl } from '../../lib/wiki/index';
+import PageHead from '../../components/PageHead.astro';
+import RecipeGrid from '../../components/RecipeGrid.astro';
+import WikiList from '../../components/WikiList.astro';
 import { getTags, type TagGroup } from '../../lib/tags';
 
 export const getStaticPaths = (async () =>
@@ -10,40 +11,47 @@ export const getStaticPaths = (async () =>
 
 const { group } = Astro.props as { group: TagGroup };
 const label = group.tag.replace(/-/g, ' ');
+const label1 = label.charAt(0).toUpperCase() + label.slice(1);
+const techniques = group.pages.filter((p) => p.collection === 'techniques');
+const ingredients = group.pages.filter((p) => p.collection === 'ingredients');
 ---
 
 <Base title={`Tagged “${label}”`}>
-  <div class="prose">
-    <p class="crumb"><a href="/tags/">Tags</a></p>
-    <h1>{label}</h1>
-    {
-      group.recipes.length > 0 && (
-        <section>
+  <PageHead kicker="Tag" kickerHref="/tags/" title={label1} />
+  {
+    group.recipes.length > 0 && (
+      <section class="wrap block">
+        <div class="section-head">
           <h2>Recipes</h2>
-          <RecipeList recipes={group.recipes} />
-        </section>
-      )
-    }
-    {
-      group.pages.length > 0 && (
-        <section>
-          <h2>Ingredients and techniques</h2>
-          <ul class="list-plain">
-            {group.pages.map((p) => (
-              <li>
-                <a href={pageUrl(p.collection === 'ingredients' ? 'ingredient' : 'technique', p.id)}>{p.data.title}</a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )
-    }
-  </div>
+        </div>
+        <RecipeGrid recipes={group.recipes} />
+      </section>
+    )
+  }
+  {
+    techniques.length > 0 && (
+      <section class="wrap block">
+        <div class="section-head">
+          <h2>Techniques</h2>
+        </div>
+        <WikiList kind="technique" pages={techniques} />
+      </section>
+    )
+  }
+  {
+    ingredients.length > 0 && (
+      <section class="wrap block">
+        <div class="section-head">
+          <h2>Ingredients</h2>
+        </div>
+        <WikiList kind="ingredient" pages={ingredients} />
+      </section>
+    )
+  }
 </Base>
 
 <style>
-  .crumb {
-    margin: 0 0 0.3em;
-    font-size: 0.9rem;
+  .block + .block {
+    margin-top: 4rem;
   }
 </style>

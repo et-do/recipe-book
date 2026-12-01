@@ -1,43 +1,163 @@
 ---
 /**
- * Search, powered by Pagefind. The index is built after `astro build`
- * (see the build script), so search only works on the built site
- * (`npm run build && npm run preview`), not in `npm run dev`.
+ * Full search: results as you type, filter by kind. Uses the Pagefind index
+ * built after `astro build` (see the build script), so it works on the built
+ * site (`npm run build && npm run preview`), not in `npm run dev`.
+ * `?q=` pre-fills the query, so the header search can hand over to it.
  */
 import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+
+const kinds = ['All', 'Recipe', 'Technique', 'Ingredient'];
 ---
 
-<Base title="Search">
-  <link slot="head" rel="stylesheet" href="/pagefind/pagefind-ui.css" />
-  <div class="prose">
-    <h1>Search</h1>
-    <div id="search"></div>
-    <noscript>Search needs JavaScript.</noscript>
-    <p id="search-missing" class="muted" hidden>
-      Search is built with the site; run <code>npm run build &amp;&amp; npm run preview</code> to try it locally.
-    </p>
+<Base title="Search" description="Search recipes, techniques and ingredients.">
+  <PageHead title="Search" />
+  <div class="wrap search-page" data-search-page>
+    <form role="search" action="/search/">
+      <label for="q" class="visually-hidden">Search</label>
+      <input id="q" name="q" type="search" placeholder="Try “tangzhong” or “bread”" autocomplete="off" autofocus />
+    </form>
+    <div class="filters pills" role="group" aria-label="Show">
+      {
+        kinds.map((k, i) => (
+          <button type="button" class="pill" data-kind={i === 0 ? '' : k} aria-pressed={i === 0 ? 'true' : 'false'}>
+            {i === 0 ? 'Everything' : `${k}s`}
+          </button>
+        ))
+      }
+    </div>
+    <p class="status muted" aria-live="polite"></p>
+    <ol class="results"></ol>
   </div>
 </Base>
 
-<script is:inline>
-  const s = document.createElement('script');
-  s.src = '/pagefind/pagefind-ui.js';
-  s.onload = () => {
-    // eslint-disable-next-line no-undef
-    new PagefindUI({ element: '#search', showSubResults: true, showImages: false, autofocus: true });
-  };
-  s.onerror = () => {
-    document.getElementById('search-missing').hidden = false;
-  };
-  document.head.appendChild(s);
+<script>
+  import { search } from '../lib/search-client';
+
+  const root = document.querySelector<HTMLElement>('[data-search-page]')!;
+  const input = root.querySelector<HTMLInputElement>('input')!;
+  const status = root.querySelector<HTMLElement>('.status')!;
+  const list = root.querySelector<HTMLElement>('.results')!;
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-kind]')];
+  let kind = '';
+  const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+  async function run() {
+    const q = input.value.trim();
+    const url = new URL(location.href);
+    if (q) url.searchParams.set('q', q);
+    else url.searchParams.delete('q');
+    history.replaceState(null, '', url);
+    if (!q) {
+      list.innerHTML = '';
+      status.textContent = '';
+      return;
+    }
+    const hits = await search(q, { kind: kind || undefined, limit: 50 });
+    if (hits === null || q !== input.value.trim()) return;
+    if (hits === undefined) {
+      status.textContent = 'Search works on the built site (npm run build && npm run preview).';
+      return;
+    }
+    status.textContent = hits.length === 0 ? `Nothing found for “${q}”.` : `${hits.length} ${hits.length === 1 ? 'result' : 'results'}`;
+    list.innerHTML = hits
+      .map(
+        (h) =>
+          `<li><a href="${h.url}"><span class="kind">${escape(h.kind)}</span><span class="title">${escape(h.title)}</span><span class="excerpt">${h.excerpt}</span></a></li>`,
+      )
+      .join('');
+  }
+
+  root.querySelector('form')!.addEventListener('submit', (e) => {
+    e.preventDefault();
+    run();
+  });
+  input.addEventListener('input', run);
+  for (const b of buttons) {
+    b.addEventListener('click', () => {
+      kind = b.dataset.kind!;
+      for (const o of buttons) o.setAttribute('aria-pressed', String(o === b));
+      run();
+    });
+  }
+  input.value = new URL(location.href).searchParams.get('q') ?? '';
+  if (input.value) run();
 </script>
 
-<style is:global>
-  #search {
-    --pagefind-ui-primary: var(--accent);
-    --pagefind-ui-text: var(--text);
-    --pagefind-ui-background: var(--bg);
-    --pagefind-ui-border: var(--line);
-    --pagefind-ui-font: inherit;
+<style>
+  .search-page {
+    max-width: calc(48rem + 2 * var(--gutter));
+  }
+  input {
+    width: 100%;
+    font: 400 1.25rem var(--sans);
+    padding: 0.9rem 1.3rem;
+    border: 1px solid var(--ink);
+    border-radius: 999px;
+    background: #fff;
+  }
+  input:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .filters {
+    margin: 1.2rem 0 0.5rem;
+  }
+  .filters button {
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .filters button[aria-pressed='true'] {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+  }
+  .status {
+    font-size: 0.9rem;
+    min-height: 1.5em;
+  }
+  .results {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .results :global(li) {
+    border-bottom: 1px solid var(--line);
+  }
+  .results :global(a) {
+    display: grid;
+    grid-template-columns: 7rem 1fr;
+    gap: 0.2rem 1rem;
+    padding: 1.1rem 0;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .results :global(.kind) {
+    grid-row: span 2;
+    font: 600 0.66rem/2.2 var(--sans);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .results :global(.title) {
+    font: 400 1.7rem/1.1 var(--serif);
+    color: var(--ink);
+  }
+  .results :global(a:hover .title) {
+    color: var(--accent);
+  }
+  .results :global(.excerpt) {
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+  @media (max-width: 600px) {
+    .results :global(a) {
+      grid-template-columns: 1fr;
+    }
+    .results :global(.kind) {
+      grid-row: auto;
+      line-height: 1;
+    }
   }
 </style>

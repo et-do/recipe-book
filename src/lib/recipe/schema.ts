@@ -53,6 +53,8 @@ export const step = z.strictObject({
   detail: z.string().min(1).optional(),
   /** A sentence or two for the written method: what to look for, why. */
   note: z.string().min(1).optional(),
+  /** How long the step takes, in whole minutes. Drives the timeline. */
+  minutes: z.number().int().positive().optional(),
 });
 
 const minutes = z.number().int().nonnegative();

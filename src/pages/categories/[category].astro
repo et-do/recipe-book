@@ -1,8 +1,10 @@
 ---
 import type { GetStaticPaths } from 'astro';
 import Base from '../../layouts/Base.astro';
-import RecipeList from '../../components/RecipeList.astro';
+import PageHead from '../../components/PageHead.astro';
+import RecipeGrid from '../../components/RecipeGrid.astro';
 import { humanise, recipesByCategory, type RecipeEntry } from '../../lib/content';
+import { colourFor } from '../../lib/categories';
 
 export const getStaticPaths = (async () =>
   (await recipesByCategory()).map(([category, recipes]) => ({
@@ -14,17 +16,13 @@ const { category } = Astro.params;
 const { recipes } = Astro.props as { recipes: RecipeEntry[] };
 ---
 
-<Base title={humanise(category)}>
-  <div class="prose">
-    <p class="crumb"><a href="/recipes/">Recipes</a></p>
-    <h1>{humanise(category)}</h1>
-    <RecipeList recipes={recipes} />
-  </div>
+<Base title={humanise(category)} description={`${humanise(category)}: ${recipes.length} recipes.`}>
+  <PageHead
+    kicker="Recipes"
+    kickerHref="/recipes/"
+    title={humanise(category)}
+    lead={`${recipes.length} ${recipes.length === 1 ? 'recipe' : 'recipes'}.`}
+    colour={colourFor(category)}
+  />
+  <div class="wrap"><RecipeGrid recipes={recipes} showCategory={false} /></div>
 </Base>
-
-<style>
-  .crumb {
-    margin: 0 0 0.3em;
-    font-size: 0.9rem;
-  }
-</style>

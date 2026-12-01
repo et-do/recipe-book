@@ -1,0 +1,39 @@
+---
+/** Title block for index pages: kicker, big title, optional lead, and a colour band. */
+interface Props {
+  kicker?: string | undefined;
+  kickerHref?: string | undefined;
+  title: string;
+  lead?: string | undefined;
+  /** Category colour for the band under the title. */
+  colour?: { bg: string; ink: string } | undefined;
+}
+
+const { kicker, kickerHref, title, lead, colour } = Astro.props;
+---
+
+<header class="wrap page-head">
+  {
+    kicker && (
+      <p class="kicker" data-pagefind-ignore>
+        {kickerHref ? <a href={kickerHref}>{kicker}</a> : kicker}
+      </p>
+    )
+  }
+  <h1>{title}</h1>
+  {lead && <p class="lead">{lead}</p>}
+  <slot />
+  {colour && <div class="band" style={`background:${colour.bg}`} aria-hidden="true" />}
+</header>
+
+<style>
+  .page-head {
+    padding-block: clamp(2.5rem, 7vw, 5rem) 2.5rem;
+  }
+  .band {
+    height: 0.5rem;
+    border-radius: 99px;
+    margin-top: 2rem;
+    max-width: 8rem;
+  }
+</style>

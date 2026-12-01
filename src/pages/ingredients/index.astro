@@ -1,15 +1,21 @@
 ---
 import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
 import WikiList from '../../components/WikiList.astro';
 import { getIngredients } from '../../lib/content';
 
 const pages = await getIngredients();
 ---
 
-<Base title="Ingredients">
-  <div class="prose">
-    <h1>Ingredients</h1>
-    <p class="muted">What things are, how to substitute them, and which recipes use them.</p>
-    {pages.length > 0 ? <WikiList kind="ingredient" pages={pages} /> : <p>No ingredient pages yet.</p>}
+<Base title="Ingredients" description="What things are, how to substitute them, and which recipes use them.">
+  <PageHead title="Ingredients" lead="What things are, how to substitute them, and which recipes use them." />
+  <div class="wrap narrow">
+    {pages.length > 0 ? <WikiList kind="ingredient" pages={pages} /> : <p class="muted">No ingredients pages yet.</p>}
   </div>
 </Base>
+
+<style>
+  .narrow > :global(*) {
+    max-width: 44rem;
+  }
+</style>

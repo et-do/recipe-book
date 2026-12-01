@@ -7,6 +7,7 @@
 import { layoutChart } from '../lib/recipe/chart';
 import { formatQty } from '../lib/recipe/format';
 import type { Recipe } from '../lib/recipe/schema';
+import { scanContent, wikilinksToHtml } from '../lib/wiki/index';
 
 interface Props {
   recipe: Pick<Recipe, 'title' | 'prep' | 'ingredients' | 'steps'>;
@@ -18,6 +19,8 @@ const { recipe, linkIngredient = () => undefined } = Astro.props;
 const { ingredients, steps, prep } = recipe;
 const chart = layoutChart(ingredients, steps);
 const width = 2 + chart.columns;
+const index = scanContent();
+const detail = (text: string, i: number) => wikilinksToHtml(text, index, `${recipe.title} chart, step ${i + 1}`);
 ---
 
 <div class="chart-scroll">
@@ -59,9 +62,9 @@ const width = 2 + chart.columns;
               {row.cells.map((cell) => {
                 const step = steps[cell.step]!;
                 return (
-                  <td class="step" rowspan={cell.rowspan}>
+                  <td class:list={['step', { last: cell.step === steps.length - 1 }]} rowspan={cell.rowspan}>
                     <span class="do">{step.do}</span>
-                    {step.detail && <span class="detail">{step.detail}</span>}
+                    {step.detail && <span class="detail" set:html={detail(step.detail, cell.step)} />}
                   </td>
                 );
               })}
@@ -76,20 +79,17 @@ const width = 2 + chart.columns;
 <style>
   .chart-scroll {
     overflow-x: auto;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
   }
-
   .chart {
-    --chart-line: #3a3a3a;
-    --chart-step-bg: #f4efe6;
-    --chart-muted: #6b6b6b;
-
     border-collapse: collapse;
-    font-size: 0.95rem;
+    font-size: 0.88rem;
     line-height: 1.3;
+    background: #fff;
   }
-
   caption {
-    /* Visually hidden; the page heading already names the recipe. */
+    /* Visually hidden; the section heading already names it. */
     position: absolute;
     width: 1px;
     height: 1px;
@@ -97,31 +97,34 @@ const width = 2 + chart.columns;
     clip-path: inset(50%);
     white-space: nowrap;
   }
-
   td,
   th {
-    border: 1px solid var(--chart-line);
-    padding: 0.35em 0.6em;
+    border: 1px solid var(--ink);
+    padding: 0.42em 0.65em;
   }
-
   .prep {
     font-style: italic;
+    color: var(--muted);
+    background: var(--bg);
   }
-
   .qty {
     text-align: right;
     white-space: nowrap;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     border-right: 0;
   }
-
   .item {
     text-align: left;
-    font-weight: normal;
+    font-weight: 400;
     border-left: 0;
+    min-width: 9em;
+    max-width: 17em;
   }
-
-  /* The ingredient's band runs on to the step that first uses it. */
+  .item a {
+    color: inherit;
+    text-decoration-color: var(--line);
+  }
   .has-gap .item {
     border-right: 0;
   }
@@ -129,29 +132,39 @@ const width = 2 + chart.columns;
     border-left: 0;
     border-right: 0;
   }
-
   .note,
   .alt {
-    color: var(--chart-muted);
+    color: var(--muted);
+    font-size: 0.88em;
   }
   .alt {
-    margin-left: 0.5em;
-    font-size: 0.85em;
+    margin-left: 0.4em;
   }
-
   .step {
-    background: var(--chart-step-bg);
+    background: var(--soft);
     text-align: center;
     vertical-align: middle;
-    min-width: 5em;
+    min-width: 5.5em;
+    max-width: 9em;
   }
   .do {
     display: block;
     font-weight: 600;
+    color: var(--ink);
   }
   .detail {
     display: block;
-    color: var(--chart-muted);
-    font-size: 0.8em;
+    color: var(--muted);
+    font-size: 0.82em;
+    margin-top: 0.15em;
+  }
+  .step.last {
+    background: var(--ink);
+  }
+  .step.last .do {
+    color: #fff;
+  }
+  .step.last .detail {
+    color: #cfc7bb;
   }
 </style>

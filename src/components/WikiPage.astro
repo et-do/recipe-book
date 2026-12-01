@@ -2,9 +2,8 @@
 /** Shared page for ingredient and technique entries. */
 import Base from '../layouts/Base.astro';
 import Backlinks from './Backlinks.astro';
-import RecipeList from './RecipeList.astro';
-import TagList from './TagList.astro';
-import { backlinks, recipesUsing, type WikiEntry } from '../lib/content';
+import RecipeGrid from './RecipeGrid.astro';
+import { backlinks, recipesUsing, tagUrl, type WikiEntry } from '../lib/content';
 
 interface Props {
   entry: WikiEntry;
@@ -16,22 +15,35 @@ const isIngredient = entry.collection === 'ingredients';
 const usedIn = isIngredient ? await recipesUsing(entry.id) : [];
 const linked = await backlinks(entry.id);
 const section = isIngredient
-  ? { href: '/ingredients/', label: 'Ingredients' }
-  : { href: '/techniques/', label: 'Techniques' };
+  ? { href: '/ingredients/', label: 'Ingredient' }
+  : { href: '/techniques/', label: 'Technique' };
 ---
 
-<Base title={title} description={description} searchable>
-  <article class="prose">
-    <p class="crumb" data-pagefind-ignore><a href={section.href}>{section.label}</a></p>
-    <h1>{title}</h1>
-    {description && <p class="lead">{description}</p>}
-    <TagList tags={tags} />
-    <div set:html={entry.rendered?.html ?? ''} />
+<Base title={title} description={description} kind={section.label as 'Ingredient' | 'Technique'}>
+  <article class="wrap">
+    <header class="head">
+      <p class="kicker" data-pagefind-ignore>
+        <a href={section.href}>{section.label}</a>
+        {
+          tags.map((t) => (
+            <>
+              {' · '}
+              <a href={tagUrl(t)}>{t.replace(/-/g, ' ')}</a>
+            </>
+          ))
+        }
+      </p>
+      <h1>{title}</h1>
+      {description && <p class="lead">{description}</p>}
+    </header>
+    <div class="prose body" set:html={entry.rendered?.html ?? ''} />
     {
       usedIn.length > 0 && (
-        <aside data-pagefind-ignore>
-          <h2>Used in</h2>
-          <RecipeList recipes={usedIn} />
+        <aside class="used" data-pagefind-ignore>
+          <div class="section-head">
+            <h2>Used in</h2>
+          </div>
+          <RecipeGrid recipes={usedIn} />
         </aside>
       )
     }
@@ -40,12 +52,21 @@ const section = isIngredient
 </Base>
 
 <style>
-  .crumb {
-    margin: 0 0 0.3em;
-    font-size: 0.9rem;
+  .head {
+    padding-block: clamp(2.5rem, 7vw, 5rem) 1rem;
+    border-bottom: 1px solid var(--ink);
+    margin-bottom: 2rem;
   }
-  .lead {
-    font-size: 1.15rem;
-    color: var(--muted);
+  .head h1 {
+    font-size: clamp(3rem, 9vw, 6.5rem);
+  }
+  .body {
+    font-size: 1.08rem;
+  }
+  .body :global(strong) {
+    color: var(--ink);
+  }
+  .used {
+    margin-top: 4rem;
   }
 </style>

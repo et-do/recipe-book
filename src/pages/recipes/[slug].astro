@@ -1,12 +1,12 @@
 ---
 import type { GetStaticPaths } from 'astro';
+import { Image } from 'astro:assets';
 import Base from '../../layouts/Base.astro';
+import IngredientList from '../../components/IngredientList.astro';
 import RecipeChart from '../../components/RecipeChart.astro';
 import RecipeMethod from '../../components/RecipeMethod.astro';
-import RecipeScaler from '../../components/RecipeScaler.astro';
+import RecipeTimeline from '../../components/RecipeTimeline.astro';
 import Backlinks from '../../components/Backlinks.astro';
-import { formatYield } from '../../lib/recipe/format';
-import TagList from '../../components/TagList.astro';
 import {
   backlinks,
   categoryOf,
@@ -16,8 +16,14 @@ import {
   humanise,
   ingredientPageId,
   splitIntro,
+  splitSections,
+  tagUrl,
   type RecipeEntry,
 } from '../../lib/content';
+import { colourFor } from '../../lib/categories';
+import { formatYield } from '../../lib/recipe/format';
+import { splitPhases } from '../../lib/recipe/phases';
+import { photoFor } from '../../lib/photos';
 import { scanContent } from '../../lib/wiki/index';
 
 export const getStaticPaths = (async () =>
@@ -30,105 +36,273 @@ interface Props {
 const { entry } = Astro.props;
 const r = entry.data;
 const category = categoryOf(entry);
+const colour = colourFor(category);
+const photo = photoFor(entry.id);
 const { intro, sections } = splitIntro(entry.rendered?.html ?? '');
+const parts = splitSections(sections);
 const index = scanContent();
 const linkIngredient = (ing: (typeof r.ingredients)[number]) => {
   const page = index.get(ingredientPageId(ing));
   return page?.kind === 'ingredient' ? page.url : undefined;
 };
 const linked = await backlinks(entry.id);
+const { together } = splitPhases(r.steps);
+const chartRecipe = { ...r, steps: r.steps.slice(0, together) };
 ---
 
-<Base title={r.title} description={r.description} searchable>
+<Base title={r.title} description={r.description} kind="Recipe">
   <article class="recipe">
-    <header class="prose">
-      <p class="crumb" data-pagefind-ignore><a href={categoryUrl(category)}>{humanise(category)}</a></p>
-      <h1>{r.title}</h1>
-      <p class="lead">{r.description}</p>
-      <dl class="facts">
-        <div><dt>Makes</dt><dd data-scale-yield>{formatYield(r.yield)}</dd></div>
-        <div><dt>Active</dt><dd>{formatMinutes(r.time.active)}</dd></div>
-        <div><dt>Total</dt><dd>{formatMinutes(r.time.total)}</dd></div>
+    <header class="wrap hero">
+      <div class="intro">
+        <p class="kicker" data-pagefind-ignore>
+          <a href={categoryUrl(category)}>{humanise(category)}</a>
+          {
+            r.tags.map((t) => (
+              <>
+                {' · '}
+                <a href={tagUrl(t)}>{t.replace(/-/g, ' ')}</a>
+              </>
+            ))
+          }
+        </p>
+        <h1>{r.title}</h1>
+        <p class="lead">{r.description}</p>
+        <dl class="facts" data-pagefind-ignore>
+          <div><dt>Makes</dt><dd data-scale-yield>{formatYield(r.yield)}</dd></div>
+          <div><dt>Active</dt><dd>{formatMinutes(r.time.active)}</dd></div>
+          <div><dt>Total</dt><dd>{formatMinutes(r.time.total)}</dd></div>
+        </dl>
+      </div>
+      {
+        photo ? (
+          <Image
+            class="photo"
+            src={photo}
+            alt={`${r.title}`}
+            widths={[480, 800, 1200, 1600]}
+            sizes="(max-width: 900px) 100vw, 52vw"
+            loading="eager"
+            fetchpriority="high"
+          />
+        ) : (
+          <div class="photo plain" style={`--c-bg:${colour.bg};--c-ink:${colour.ink}`} aria-hidden="true">
+            <span>{humanise(category)}</span>
+          </div>
+        )
+      }
+    </header>
+
+    {intro.trim() && <div class="wrap"><div class="prose body-intro" set:html={intro} /></div>}
+
+    <div class="wrap cook">
+      <aside class="side">
+        <IngredientList slug={entry.id} recipe={r} linkIngredient={linkIngredient} />
+      </aside>
+      <div class="main">
+        <RecipeMethod recipe={r} linkIngredient={linkIngredient} where={entry.filePath} />
+      </div>
+    </div>
+
+    <section class="wrap glance" aria-labelledby="glance-heading" data-pagefind-ignore>
+      <div class="section-head">
+        <h2 id="glance-heading">At a glance</h2>
+        <p>The whole recipe in one picture.</p>
+      </div>
+      <div class="glance-grid">
+        <div>
+          <h3>Bring it together</h3>
+          <RecipeChart recipe={chartRecipe} linkIngredient={linkIngredient} />
+        </div>
         {
-          r.equipment.length > 0 && (
+          together < r.steps.length && (
             <div>
-              <dt>Equipment</dt>
-              <dd>{r.equipment.join(', ')}</dd>
+              <h3>Then</h3>
+              <RecipeTimeline recipe={r} />
             </div>
           )
         }
-      </dl>
-      <RecipeScaler yield={r.yield} />
-      <TagList tags={r.tags} />
-    </header>
-
-    {intro.trim() && <div class="prose intro" set:html={intro} />}
-
-    <section class="chart-section" aria-label="Chart">
-      <RecipeChart recipe={r} linkIngredient={linkIngredient} />
+      </div>
     </section>
 
-    <div class="prose">
-      <RecipeMethod recipe={r} linkIngredient={linkIngredient} where={entry.filePath} />
-    </div>
-
-    {sections && <div class="prose sections" set:html={sections} />}
-
     {
-      r.credits.length > 0 && (
-        <section class="prose credits">
-          <h2>Credits</h2>
-          <ul>
-            {r.credits.map((c) => (
-              <li>
-                {c.url ? (
-                  <a href={c.url} rel="noopener">
-                    {c.title}
-                  </a>
-                ) : (
-                  c.title
-                )}
-                {c.note && <span class="muted"> · {c.note}</span>}
-              </li>
-            ))}
-          </ul>
+      (parts.length > 0 || r.credits.length > 0) && (
+        <section class="wrap extras">
+          {parts.map((p) => (
+            <div class="extra">
+              <h2>{p.heading}</h2>
+              <div class="prose" set:html={p.html} />
+            </div>
+          ))}
+          {r.credits.length > 0 && (
+            <div class="extra">
+              <h2>Credits</h2>
+              <ul class="list-plain credits">
+                {r.credits.map((c) => (
+                  <li>
+                    {c.url ? (
+                      <a href={c.url} rel="noopener">
+                        {c.title}
+                      </a>
+                    ) : (
+                      c.title
+                    )}
+                    {c.note && <span class="muted"> · {c.note}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
       )
     }
 
-    <div class="prose"><Backlinks pages={linked} /></div>
+    <div class="wrap"><Backlinks pages={linked} /></div>
   </article>
 </Base>
 
 <style>
-  .crumb {
-    margin: 0 0 0.3em;
-    font-size: 0.9rem;
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: 3.5rem;
+    align-items: end;
+    padding-top: 2.5rem;
   }
-  .lead {
-    font-size: 1.15rem;
-    color: var(--muted);
-    margin: 0 0 1em;
+  .kicker {
+    margin-bottom: 1.1rem;
   }
   .facts {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem 2rem;
-    margin: 0 0 1em;
+    gap: 0.5rem 2.6rem;
+    border-top: 1px solid var(--ink);
+    padding-top: 0.9rem;
+    margin: 0;
   }
   .facts dt {
-    font-size: 0.75rem;
+    font: 600 0.66rem var(--sans);
+    letter-spacing: 0.16em;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
     color: var(--muted);
   }
   .facts dd {
-    margin: 0;
+    margin: 0.15rem 0 0;
+    font: 400 1.75rem/1.1 var(--serif);
+    color: var(--ink);
   }
-  .intro {
-    font-size: 1.05rem;
+  .photo {
+    width: 100%;
+    aspect-ratio: 5 / 4;
+    object-fit: cover;
+    border-radius: var(--radius);
   }
-  .chart-section {
-    margin: 2rem 0;
+  .plain {
+    display: flex;
+    align-items: flex-end;
+    padding: clamp(1.5rem, 4vw, 2.5rem);
+    background-color: var(--c-bg);
+    color: var(--c-ink);
+    background-image:
+      radial-gradient(circle at 82% 18%, rgb(255 255 255 / 0.2), transparent 42%),
+      radial-gradient(circle at 10% 110%, rgb(0 0 0 / 0.12), transparent 50%);
+  }
+  .plain span {
+    font: 400 clamp(3rem, 7vw, 5.5rem) / 0.9 var(--serif);
+    letter-spacing: -0.03em;
+    opacity: 0.9;
+  }
+  .body-intro {
+    margin-top: 2.5rem;
+    font-size: 1.08rem;
+  }
+  .cook {
+    display: grid;
+    grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
+    gap: 4.5rem;
+    margin-top: 4.5rem;
+  }
+  .side {
+    position: sticky;
+    top: 5.5rem;
+    align-self: start;
+    max-height: calc(100dvh - 6.5rem);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding-right: 0.2rem;
+  }
+  .glance {
+    margin-top: 5rem;
+  }
+  .glance h3 {
+    font: 600 0.68rem/1 var(--sans);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 1rem;
+  }
+  /* The chart takes its natural width; the timeline sits beside it when
+     there's room and drops underneath when there isn't. */
+  .glance-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3rem;
+    align-items: flex-start;
+  }
+  .glance-grid > div:first-child {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .glance-grid > div + div {
+    flex: 1 1 18rem;
+    min-width: min(100%, 18rem);
+  }
+  .extras {
+    margin-top: 4.5rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 2.5rem 3rem;
+  }
+  .extra h2 {
+    font-size: 1.7rem;
+    margin: 0 0 0.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--ink);
+  }
+  .extra .prose :global(p),
+  .extra .prose :global(li) {
+    font-size: 0.97rem;
+  }
+  .extra .prose :global(p:first-child) {
+    margin-top: 0.6rem;
+  }
+  .credits li {
+    margin-top: 0.6rem;
+  }
+
+  @media (max-width: 900px) {
+    .hero {
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+      padding-top: 0;
+    }
+    .photo {
+      order: -1;
+      width: calc(100% + 2 * var(--gutter));
+      max-width: none;
+      margin-inline: calc(-1 * var(--gutter));
+      border-radius: 0;
+      aspect-ratio: 4 / 3;
+    }
+    .cook {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 3rem;
+      margin-top: 3rem;
+    }
+    .side {
+      position: static;
+      max-height: none;
+      overflow: visible;
+    }
   }
 </style>
