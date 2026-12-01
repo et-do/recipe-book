@@ -1,6 +1,6 @@
 ---
 title: Shokupan
-description: Soft, fluffy Japanese milk bread with a tangzhong, baked as rolled loaves in pullman pans.
+description: Soft, fluffy Japanese milk bread with a tangzhong, baked as a rolled loaf in a pullman pan.
 tags: [bread, japanese]
 yield: { qty: 1, unit: loaves, singular: loaf }
 time: { active: 45, total: 375 }
@@ -23,50 +23,66 @@ ingredients:
 
 steps:
   - do: cook
+    minutes: 3
     use: [tz-milk, tz-flour]
-    id: tangzhong
     detail: low heat · 65 °C
     note: >-
       Whisk constantly until it turns into a thick, pudding-like paste that
       holds the lines of the whisk, 2–3 minutes. See [[tangzhong]].
+  - do: cool
+    minutes: 15
+    id: tangzhong
+    detail: to warm
+    note: Leave it in a bowl while the yeast wakes up; it should feel warm, not hot, when it goes into the dough.
   - do: warm
+    minutes: 1
     use: [milk, honey]
     start: true
     detail: microwave ~60 s · lukewarm
     note: Aim for 35–40 °C, warm to the touch. Much hotter harms the yeast.
   - do: stir in
+    minutes: 15
     use: [yeast]
     id: yeast-mix
     detail: rest 15 min · frothy
   - do: mix
+    minutes: 2
     use: [bread-flour, milk-powder, sugar, salt]
     start: true
     detail: in the mixer bowl
   - do: mix in
+    minutes: 3
     use: [yeast-mix, tangzhong]
   - do: rest
+    minutes: 20
     detail: covered · 20 min
   - do: knead
+    minutes: 7
     detail: low · 7 min
     note: Dice the butter into 2.5 cm cubes while it kneads.
   - do: knead in
+    minutes: 7
     use: [butter]
     detail: one speed up · 7 min
     note: >-
       Add the butter a few cubes at a time. Knead until the dough passes the
       [[windowpane-test]].
   - do: proof
+    minutes: 90
     detail: covered, warm · 1 h 30 · doubled
     note: Or cover and proof in the fridge for 24 hours.
   - do: divide
+    minutes: 5
     detail: degas · 4 pieces per loaf
   - do: pre-shape
+    minutes: 20
     detail: tight balls · rest 15–20 min
     note: >-
       Flatten each piece into a thick disc, fold the edges into the middle
       while turning it to build tension, then flip it and roll it into a
       smooth ball. Cover loosely while they rest.
   - do: shape
+    minutes: 15
     detail: rolled cylinders · 4 per pan
     note: >-
       Roll each ball into a rectangle about 35 × 15 cm. Fold the long sides to
@@ -75,11 +91,14 @@ steps:
       towards you, stretching the dough away as you go. Place each cylinder in
       the pan, seam down.
   - do: proof
+    minutes: 90
     detail: covered · 1 h 30 · fills 80 % of pan
     note: Preheat the oven to 220 °C during the last 30 minutes.
   - do: bake
+    minutes: 27
     detail: 220 °C · 27 min
   - do: cool
+    minutes: 60
     detail: out of the pans, on a rack · 1 h+
     note: Turn the loaves out straight away. Let them cool fully before slicing; the crumb is still setting.
 ---
