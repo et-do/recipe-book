@@ -29,27 +29,28 @@ steps:
   - do: brown
     use: [lard, chicken]
     id: browned-chicken
-    detail: all sides · lift out
+    text: Heat {lard} in the Dutch oven and brown {chicken} on all sides.
+    detail: then lift onto a plate
     minutes: 10
-    note: Brown the chicken in the hot lard, then lift it onto a plate. Leave the fat in the pot.
+    note: Leave the fat in the pot.
   - do: fry
     use: [onions]
     start: true
-    detail: same fat · golden
+    text: Fry {onions} in the same fat until golden.
     minutes: 10
   - do: fry
     use: [garlic, tomatoes, pepper]
-    detail: 2–3 min
     minutes: 3
   - do: stir in
     use: [paprika, salt, black-pepper]
-    detail: off the heat
+    text: Take the pot off the heat and stir in {paprika}, {salt} and {black-pepper}.
     minutes: 1
-    note: Take the pot off the heat first. Paprika turns bitter if it scorches.
+    note: Off the heat, because paprika turns bitter if it scorches.
   - do: simmer
     use: [browned-chicken, broth]
+    text: Return {browned-chicken} to the pot, pour in {broth}, bring to a boil, then cover and simmer.
     id: stew
-    detail: boil, then covered, medium-low · 40 min
+    detail: covered, medium-low; 40 min once it boils
     minutes: 45
     note: The chicken should be mostly covered. When it's done, lift it out onto a plate again.
   - do: stir together
@@ -60,13 +61,14 @@ steps:
     minutes: 2
   - do: whisk in
     use: [stew, cream-paste]
+    text: Whisk {cream-paste} into {stew} and simmer until it thickens.
     start: true
-    detail: whisk constantly · simmer to thicken
+    detail: whisk constantly
     minutes: 3
     note: Whisk the paste into the sauce a little at a time so it doesn't go lumpy.
   - do: season
     use: [fish-sauce]
-    detail: black pepper to taste
+    text: Season with {fish-sauce}, and black pepper to taste.
     minutes: 1
   - do: fold in
     use: [nokedli, dill, lemon]
