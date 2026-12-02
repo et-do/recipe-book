@@ -1,7 +1,7 @@
 // Checks the book at several window sizes, so it stays right as recipes are
-// added: no page overflows, no chart shrunk too small to read, recipes open
-// on a left-hand page, every contents entry has a page number, every
-// section is reachable by its #anchor, page turns work, no script errors.
+// added: no page overflows, every recipe follows the template, every
+// contents entry has a page number, every section is reachable by its
+// #anchor, page turns work, no script errors.
 //
 //   node scripts/check-book.mjs [base-url] [--shots <dir>]
 //
@@ -14,11 +14,14 @@ const args = process.argv.slice(2);
 const shotsAt = args.indexOf('--shots');
 const shots = shotsAt >= 0 ? args.splice(shotsAt, 2)[1] : null;
 const base = (args[0] ?? 'http://localhost:4321').replace(/\/$/, '');
+// Desktop, laptop, iPad landscape and portrait (Safari's visible area),
+// iPhone (Safari's visible area with its toolbar showing).
 const sizes = [
   [1920, 1080],
   [1280, 800],
-  [1024, 700],
-  [390, 844],
+  [1180, 740],
+  [820, 1100],
+  [390, 664],
 ];
 
 const failures = [];
@@ -38,14 +41,13 @@ try {
 
     for (const p of book.pages) {
       if (p.overflow) fail(size, `page ${p.i} (${p.name}, ${p.kind}) overflows by ${p.over?.[0]}px across, ${p.over?.[1]}px down`);
-      if (p.smallChart !== null) fail(size, `page ${p.i} (${p.name}): chart shrunk to ${p.smallChart}x, too small to read`);
     }
 
     // The recipe template (docs/recipe-format.md, "Where things appear"):
-    // About, Gather, Bring it together, Then, in that order; About and
-    // Bring it together on left-hand pages; no blank page inside a recipe
-    // unless a page before it had to continue.
-    const ORDER = ['about', 'gather', 'together', 'then'];
+    // About, Gather, Method, in that order; About and Method on left-hand
+    // pages; no blank page inside a recipe unless a page before it had to
+    // continue.
+    const ORDER = ['about', 'gather', 'method'];
     const recipes = new Map();
     for (const p of book.pages) {
       if (!p.recipe) continue;
@@ -64,11 +66,11 @@ try {
         const o = ORDER.indexOf(p.kind);
         if (o < last) fail(size, `${slug}: page ${p.i} (${p.kind}) is out of order`);
         last = Math.max(last, o);
-        if (book.mode === 'spread' && (p.kind === 'about' || p.kind === 'together') && !p.continued && p.i % 2 === 0) {
+        if (book.mode === 'spread' && (p.kind === 'about' || p.kind === 'method') && !p.continued && p.i % 2 === 0) {
           fail(size, `${slug}: ${p.kind} page ${p.i} should be a left-hand page`);
         }
       }
-      for (const kind of ['about', 'gather', 'together']) {
+      for (const kind of ['about', 'gather', 'method']) {
         if (!own.some((p) => p.kind === kind)) fail(size, `${slug}: no ${kind} page`);
       }
       const shrunk = own.filter((p) => p.zoom < 1).map((p) => `${p.kind} ${Math.round(p.zoom * 100)}%`);

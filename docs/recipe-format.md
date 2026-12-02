@@ -22,47 +22,46 @@ to read).
   time, so drop in the original. Without one, the recipe gets a panel in its
   category's colour.
 
-## The recipe chart
+## How a recipe reads
 
-The centrepiece of every recipe page is a chart in the "Cooking for Engineers"
-style: ingredients are rows down the left, and each action is a cell spanning
-the rows it combines, reading left to right in time.
+A recipe is laid out the traditional way: ingredients, then numbered steps.
+Both are **generated** from `ingredients` + `steps`; nobody writes the
+method twice. Each step reads as a sentence with its amounts, so you never
+have to look back at the list:
 
-    +--------------------------------------------------------------+
-    | Butter and flour a 20 cm square pan                          |
-    | Preheat oven to 175 °C                                       |
-    +----------------------------+------+-----+-----+------+-------+
-    | 115 g  unsalted butter     | melt |     |     |      |       |
-    | 200 g  sugar               +------+ mix |     |      | bake  |
-    | 2.5 g  vanilla extract     |      |     | mix | fold | 175°C |
-    | 60 g   espresso            |      |     |     | in   | 30-40 |
-    | 100 g  eggs (2 large)      +------+-----+     |      | min   |
-    | 80 g   all-purpose flour   |                  |      |       |
-    | 80 g   cocoa powder        |                  |      |       |
-    | 1.3 g  baking soda         |                  |      |       |
-    | 1.5 g  salt                |                  |      |       |
-    +----------------------------+------------------+------+-------+
+    1  Whisk 62.5 g milk and 12.5 g bread flour (tangzhong) in a saucepan
+       over low heat.
+       3 min · until 65 °C
+       Whisk constantly until it turns into a thick paste…
 
-The chart is **generated** from `ingredients` + `steps`; nobody draws it by hand.
+- The sentence is built from `do` and `use` ("Mix 455 g bread flour, 25 g
+  milk powder and 9.5 g salt."), or taken from `text` when a step needs
+  writing out (see Step fields).
+- Amounts follow the scaler. An ingredient whose name appears twice is
+  named with its group: "bread flour (tangzhong)" vs "bread flour".
+- Under the sentence: `minutes` and `detail` (how long, what to look for),
+  then `note` (a tip, in italics).
+
+**Writing steps that can't be misread:**
+
+- Every step says how long or how you know it's done: `minutes`, a
+  `detail`, or both. The build fails otherwise.
+- Don't repeat the time in `detail` when `minutes` has it; use `detail`
+  for the cue ("until doubled", "220 °C", "on low speed").
+- Use `text` when the generated sentence isn't natural ("Heat {lard} and
+  brown {chicken}" rather than "Brown pork lard and chicken").
 
 ### Two phases, worked out from the steps
 
 The site splits the steps in two, with nothing extra to write:
 
 - **Bring it together**: every step up to the last one that adds something
-  (an ingredient or a named sub-assembly). This is what the chart draws.
+  (an ingredient or a named sub-assembly).
 - **Then**: the steps after it, which all work on the finished mixture
   (proof, shape, bake, cool). These become a timeline whose bars are to
   scale, using each step's `minutes`. When every "Then" step has `minutes`,
   the page offers a start time and works out the clock time of each step,
   counting back from `time.total`.
-
-Each thing is shown once. Amounts live in the ingredient list (and the
-chart); written steps name ingredients without repeating amounts. On the
-recipe page, "Bring it together" can be read as steps or as the chart, and
-each step's `note` shows under the step, or as a numbered note under the
-chart. "Then" is the timeline, with each step's `detail` and `note` under
-its bar. The book uses the chart for "Bring it together".
 
 The ingredient list is grouped by named sub-assembly (a step with an `id`,
 such as `tangzhong`), so naming sub-assemblies well gives the list good
@@ -83,11 +82,11 @@ time: { active: 15, total: 55 }       # minutes
 equipment: [20 cm square pan]
 ratio_base: flour                     # optional: ingredient id that is 100 %
 
-prep:                                 # full-width rows at the top of the chart
+prep:                                 # "Before you start" lines
   - Butter and flour a 20 cm square pan
   - Preheat oven to 175 °C
 
-ingredients:                          # order = row order in the chart
+ingredients:                          # in the order they go in
   - id: butter                        # short handle used by steps
     item: unsalted butter             # display name; auto-links to
                                       #   content/ingredients/<id>.md if present
@@ -165,9 +164,10 @@ Step fields:
 | -------- | -------- | -------------------------------------------------------- |
 | `do`     | yes      | The action, short: `melt`, `fold in`.                    |
 | `use`    | no       | Ingredient ids and named step results added now.         |
-| `detail` | no       | Small print under the action: time, temperature, cue.   |
-| `note`   | no       | A sentence or two for the written method: what to look for, why. Can contain `[[links]]`. Not shown in the chart. |
-| `minutes` | no      | How long the step takes, whole minutes. Drives the timeline; give it to every step after the last ingredient goes in. |
+| `detail` | one of these two | What to look for: temperature, speed, cue ("until doubled"). |
+| `minutes` | one of these two | How long the step takes, whole minutes. A timer button on the recipe page; drives the "Then" timeline and clock times. |
+| `note`   | no       | A tip: what to look for, why. Can contain `[[links]]`.   |
+| `text`   | no       | The step written out in full, when the generated sentence isn't clear. `{id}` stands for an ingredient (shown with its scaled amount) or a named step: `Heat {lard} and brown {chicken} on all sides.` |
 | `start`  | no       | `true` begins a sub-assembly.                            |
 | `id`     | no       | Names this step's result so a later step can `use` it.  |
 
@@ -196,9 +196,11 @@ The build fails if:
 - the last step has an `id` (the last step is the finished dish);
 - a step acts on nothing (preheating and similar belong in `prep`);
 - **a step's rows are not contiguous.** Everything a step contains so far
-  must be one unbroken block of rows, or the chart cannot be drawn. Order
-  `ingredients` in the order they go in, keeping each sub-assembly's
-  ingredients together.
+  must be one unbroken block of ingredients. Order `ingredients` in the
+  order they go in, keeping each sub-assembly's ingredients together (that
+  is also how the list gets its groups, and how each recipe's mark is drawn);
+- a step has neither `minutes` nor `detail`;
+- a `{placeholder}` in `text` isn't an ingredient id or a named step.
 
 ## Units
 
@@ -268,32 +270,32 @@ hand, and each thing appears once.
 
 | Part | From |
 | ---- | ---- |
-| Header | `title`, `description`, `yield`, `time`, tags, scaler; photo or the recipe's mark |
-| Ingredients | `ingredients`, grouped by named sub-assembly; `equipment` |
-| Bring it together | `prep`, then the steps up to the last one that adds something, as Steps (with each `note`) or as the chart (notes numbered under it) |
-| Then | the remaining steps: bar from `minutes`, `detail` and `note` underneath, clock times |
+| Header | `title`, `description`, `yield`, `time`, tags; scaler and "Keep screen on"; photo or the recipe's mark |
+| Ingredients | `ingredients`, grouped by named sub-assembly, tickable; `equipment` |
+| Method | `prep` ("Before you start"), then "Bring it together" and "Then": each step a sentence with scaled amounts, its `minutes` (a timer button) and `detail`, its `note`. Steps can be checked off. "Then" steps also get a bar to scale and a clock time from a chosen start |
 | After | body sections (Notes, Why it works, Substitutions, …), `credits`, pages that link here |
 
-**Book: two spreads per recipe, always in this order**
+**Book: always in this order**
 
 | Page | Side | From |
 | ---- | ---- | ---- |
 | 1 About | left | photo or mark, `title`, `description`, `yield`, `time`, intro text, body sections, `credits` |
-| 2 Gather | right | `ingredients` by group, `equipment` |
-| 3 Bring it together | left | `prep`, the chart, numbered step notes |
-| 4 Then | right | the timeline with `detail` and `note` (left out when a recipe has no "Then" steps) |
+| 2 Ingredients | right | scale buttons, `ingredients` by group (tap to tick), `equipment` |
+| 3 Method | left, then on across the spread | the same method as the recipe page, without the buttons |
 
 A page that's a little too long is fitted by shrinking its type (to 85 % at
-most) and, on page 3, the chart (never below a readable size). Only content
-too long even then continues onto an extra page, and only then can a blank
-page appear inside a recipe. `npm run check:book` fails the build if a
-recipe breaks this order.
+most). Only content too long even then continues onto further pages, and
+only then can a blank page appear inside a recipe. `npm run check:book`
+fails the build if a recipe breaks this order. Ticks and the chosen scale
+are remembered per recipe in that browser and shared by the book and the
+recipe page.
 
 ## Derived on the site (never stored)
 
 - Ratios / baker's percentages from `ratio_base`.
-- Scaled quantities from `yield`: the recipe page's scaler multiplies every
-  `qty` (rounded to whole grams from 10 g, one decimal below), hides `alt`
-  measures while scaled, and keeps the choice in the URL (`?makes=1`).
-- The two phases, the chart, the timeline and clock times, the ingredient
-  groups and checklist, and the book pages.
+- Scaled quantities from `yield`: the scaler (recipe page and book)
+  multiplies every `qty` (rounded to whole grams from 10 g, one decimal
+  below), in the list and in the steps, hides `alt` measures while scaled,
+  and remembers the choice; `?makes=1` in a link sets it.
+- The two phases, step sentences, the timeline and clock times, the
+  ingredient groups and checklist, each recipe's mark, and the book pages.

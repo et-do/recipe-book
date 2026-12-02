@@ -53,8 +53,14 @@ export const step = z.strictObject({
   detail: z.string().min(1).optional(),
   /** A sentence or two for the written method: what to look for, why. */
   note: z.string().min(1).optional(),
-  /** How long the step takes, in whole minutes. Drives the timeline. */
+  /** How long the step takes, in whole minutes. Drives the timeline and timers. */
   minutes: z.number().int().positive().optional(),
+  /**
+   * The step written out in full, when the generated sentence isn't clear
+   * enough. `{id}` stands for an ingredient (shown with its scaled amount)
+   * or a named sub-assembly: "Whisk {tz-milk} and {tz-flour} over low heat."
+   */
+  text: z.string().min(1).optional(),
 });
 
 const minutes = z.number().int().nonnegative();
@@ -99,6 +105,26 @@ export const recipe = z
         ctx.addIssue({ code: 'custom', path: ['ratio_base'], message: `"${r.ratio_base}" must be weighed in g` });
       }
     }
+    const ids = new Set([...r.ingredients.map((i) => i.id), ...r.steps.flatMap((s) => (s.id ? [s.id] : []))]);
+    r.steps.forEach((s, i) => {
+      // Every step says how long or how you know it's done.
+      if (s.minutes === undefined && s.detail === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['steps', i],
+          message: `step ${i + 1} ("${s.do}"): say how long or how you know it's done: add minutes or a detail`,
+        });
+      }
+      for (const m of (s.text ?? '').matchAll(/\{([^}]*)\}/g)) {
+        if (!ids.has(m[1]!)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['steps', i, 'text'],
+            message: `step ${i + 1}: {${m[1]}} is not an ingredient id or a named step`,
+          });
+        }
+      }
+    });
     for (const issue of analyseSteps(r.ingredients, r.steps).issues) {
       ctx.addIssue({
         code: 'custom',

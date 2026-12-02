@@ -29,10 +29,10 @@ export const brownies: RecipeInput = {
     { id: 'salt', item: 'salt', qty: 1.5, unit: 'g', alt: '¼ tsp' },
   ],
   steps: [
-    { do: 'melt', use: ['butter'] },
-    { do: 'mix', use: ['sugar', 'vanilla', 'espresso'] },
-    { do: 'mix', use: ['eggs'] },
-    { do: 'fold in', use: ['flour', 'cocoa', 'baking-soda', 'salt'] },
+    { do: 'melt', use: ['butter'], minutes: 5 },
+    { do: 'mix', use: ['sugar', 'vanilla', 'espresso'], minutes: 5 },
+    { do: 'mix', use: ['eggs'], minutes: 5 },
+    { do: 'fold in', use: ['flour', 'cocoa', 'baking-soda', 'salt'], minutes: 5 },
     { do: 'bake', detail: '175 °C · 30–40 min' },
   ],
 };
@@ -55,13 +55,13 @@ export const frostedCake: RecipeInput = {
   ],
   steps: [
     { do: 'cream', use: ['butter', 'sugar'], detail: 'pale, 3 min' },
-    { do: 'beat in', use: ['eggs'] },
-    { do: 'fold in', use: ['flour'] },
+    { do: 'beat in', use: ['eggs'], minutes: 5 },
+    { do: 'fold in', use: ['flour'], minutes: 5 },
     { do: 'bake', detail: '180 °C · 25 min' },
-    { do: 'cool', id: 'cake' },
-    { do: 'beat', use: ['cream-cheese', 'icing-sugar'], start: true },
-    { do: 'stir in', use: ['lemon-zest'] },
-    { do: 'spread on', use: ['cake'] },
+    { do: 'cool', id: 'cake', minutes: 5 },
+    { do: 'beat', use: ['cream-cheese', 'icing-sugar'], start: true, minutes: 5 },
+    { do: 'stir in', use: ['lemon-zest'], minutes: 5 },
+    { do: 'spread on', use: ['cake'], minutes: 5 },
   ],
 };
 
@@ -81,9 +81,9 @@ export const pancakes: RecipeInput = {
     { id: 'butter', item: 'melted butter', qty: 30, unit: 'g' },
   ],
   steps: [
-    { do: 'whisk', use: ['flour', 'sugar', 'baking-powder', 'salt'], id: 'dry' },
-    { do: 'whisk', use: ['buttermilk', 'eggs'], start: true },
-    { do: 'whisk in', use: ['butter'] },
+    { do: 'whisk', use: ['flour', 'sugar', 'baking-powder', 'salt'], id: 'dry', minutes: 5 },
+    { do: 'whisk', use: ['buttermilk', 'eggs'], start: true, minutes: 5 },
+    { do: 'whisk in', use: ['butter'], minutes: 5 },
     { do: 'fold into', use: ['dry'], detail: 'lumps are fine' },
     { do: 'fry', detail: 'medium heat · 2 min a side' },
   ],
@@ -124,11 +124,11 @@ export const tacos: RecipeInput = {
   ],
   steps: [
     { do: 'toss', use: ['cabbage', 'lime-slaw', 'salt-slaw'], detail: 'rest 15 min', id: 'slaw' },
-    { do: 'stir', use: ['sour-cream', 'lime-crema'], start: true, id: 'crema' },
-    { do: 'season', use: ['fish', 'spice'], start: true },
+    { do: 'stir', use: ['sour-cream', 'lime-crema'], start: true, id: 'crema', minutes: 5 },
+    { do: 'season', use: ['fish', 'spice'], start: true, minutes: 5 },
     { do: 'fry', use: ['oil'], detail: '3 min a side' },
-    { do: 'flake into', use: ['tortillas'] },
-    { do: 'top with', use: ['slaw', 'crema'] },
+    { do: 'flake into', use: ['tortillas'], minutes: 5 },
+    { do: 'top with', use: ['slaw', 'crema'], minutes: 5 },
   ],
 };
 

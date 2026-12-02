@@ -13,21 +13,30 @@
  * - pad: a top-bound notepad, one page at a time, flipping upward.
  */
 
+import { formatQty, formatYield } from '../lib/recipe/format';
+
 type Mode = 'spread' | 'pad';
 
+/**
+ * Page canvases. A spread page is fixed (A5-ish). A notepad page is 400 wide
+ * and as tall as the screen's shape allows (set in layout()), so on a phone
+ * the page fills the room Safari leaves instead of shrinking to fit.
+ */
 const CANVAS: Record<Mode, { w: number; h: number }> = {
   spread: { w: 540, h: 760 },
   pad: { w: 400, h: 740 },
 };
+const PAD_HEIGHT = { min: 560, max: 900 };
+/** Notepad page widths: phones, and tablets in portrait (more on a page). */
+const PAD_WIDTH = { narrow: 400, wide: 540, wideFrom: 700 };
+/** The largest the book is drawn, relative to its canvas. */
+const MAX_SCALE = 1.6;
 /** Containers whose children can be split across pages. */
-const SPLITTABLE =
-  'section.method, .phase, ol, ul, .ing, .ing-group, .aside, .body-text, .tl, .toc-chapter, .fitw, .chart-scroll, table.chart, table.chart > tbody, .then';
+const SPLITTABLE = '.method, .phase, ol, ul, .ing, .ing-group, .aside, .body-text, .toc-chapter, .prep';
 /** Never leave these at the bottom of a page without what follows them. */
-const KEEP_WITH_NEXT = 'h2, h3, h4, h5, .kicker, .tl h4';
+const KEEP_WITH_NEXT = 'h2, h3, h4, h5, .kicker, .phase-head';
 /** Pages without a page number. */
 const UNNUMBERED = new Set(['cover', 'endpaper', 'opener', 'backcover', 'blank']);
-/** A chart shrunk below this is flagged (and fails the book check). */
-const MIN_CHART_ZOOM = 0.6;
 /**
  * A template page that's a little too long is shrunk in these steps before
  * anything continues onto another page. 0.85 of the book's 14px type is
@@ -133,28 +142,9 @@ function moveLast(src: HTMLElement, dst: HTMLElement): boolean {
 function fitPage(pg: HTMLElement, content: HTMLElement): number {
   for (const z of FIT_STEPS) {
     content.style.zoom = z === 1 ? '' : String(z);
-    fitWide(pg, z);
     if (!overflows(pg)) return z;
-    // A tall chart (many ingredient rows) doesn't get shorter when only the
-    // text shrinks: shrink the chart itself by the overflow, as long as it
-    // stays readable.
-    if (shrinkChartToFit(pg, z) && !overflows(pg)) return z;
   }
   return FIT_STEPS[FIT_STEPS.length - 1]!;
-}
-
-/** Shrink the page's chart by however much the page overflows; false if it would get too small. */
-function shrinkChartToFit(pg: HTMLElement, pageZoom: number): boolean {
-  const box = pg.querySelector<HTMLElement>('.fitw:not([data-twin])');
-  const t = box?.firstElementChild as HTMLElement | null;
-  if (!t) return false;
-  const over = pg.scrollHeight - pg.clientHeight;
-  const height = t.getBoundingClientRect().height; // page pixels, all zooms applied
-  const current = Number(t.style.zoom || 1);
-  const next = current * ((height - over - 2) / height);
-  if (next * pageZoom < MIN_CHART_ZOOM) return false;
-  t.style.zoom = String(next);
-  return true;
 }
 
 /** The deepest last element of a page's content (what a reader sees last). */
@@ -162,84 +152,6 @@ function lastLeaf(el: HTMLElement): HTMLElement | null {
   let cur = el.lastElementChild as HTMLElement | null;
   while (cur && cur.matches(SPLITTABLE) && cur.lastElementChild) cur = cur.lastElementChild as HTMLElement;
   return cur;
-}
-
-/** Tag every cell of a chart with the column it starts in (rowspans and colspans included). */
-function tagColumns(tbody: HTMLTableSectionElement) {
-  if (tbody.dataset.tagged) return;
-  const taken: boolean[][] = [];
-  [...tbody.rows].forEach((tr, r) => {
-    let c = 0;
-    for (const cell of tr.cells) {
-      while (taken[r]?.[c]) c++;
-      cell.dataset.col = String(c);
-      for (let dr = 0; dr < cell.rowSpan; dr++) for (let dc = 0; dc < cell.colSpan; dc++) (taken[r + dr] ??= [])[c + dc] = true;
-      c += cell.colSpan;
-    }
-  });
-  tbody.dataset.tagged = '1';
-}
-
-/**
- * After chart rows moved from `top` (one page) to `bottom` (the next), step
- * cells that spanned the break are cut at it and continued at the top of the
- * next page, in the same column.
- */
-function mendSplitTable(top: HTMLTableSectionElement, bottom: HTMLTableSectionElement) {
-  const rows = top.rows.length;
-  const first = bottom.rows[0];
-  if (!first) return;
-  const carried: HTMLTableCellElement[] = [];
-  for (const tr of top.rows) {
-    for (const cell of tr.cells) {
-      const end = tr.sectionRowIndex + cell.rowSpan;
-      if (end <= rows) continue;
-      const rest = cell.cloneNode(true) as HTMLTableCellElement;
-      rest.rowSpan = end - rows;
-      rest.classList.add('continued');
-      cell.rowSpan = rows - tr.sectionRowIndex;
-      carried.push(rest);
-    }
-  }
-  carried.sort((a, b) => Number(a.dataset.col) - Number(b.dataset.col));
-  for (const rest of carried) {
-    const before = [...first.cells].find((c) => Number(c.dataset.col) > Number(rest.dataset.col));
-    first.insertBefore(rest, before ?? null);
-  }
-}
-
-/** Mend every chart split between two consecutive pages. */
-function mendTables(top: HTMLElement, bottom: HTMLElement) {
-  for (const twin of bottom.querySelectorAll<HTMLTableSectionElement>('table.chart > tbody[data-twin]')) {
-    const orig = top.querySelector<HTMLTableSectionElement>(`tbody[data-uid="${twin.dataset.twin}"]`);
-    if (!orig) continue;
-    mendSplitTable(orig, twin);
-    // Both halves the same width, so the step columns line up across the spread.
-    const table = twin.closest('table')!;
-    table.style.width = `${orig.closest('table')!.offsetWidth}px`;
-  }
-}
-
-/** Shrink wide things (the chart) to the page width; flag a chart that gets too small. */
-function fitWide(pg: HTMLElement, pageZoom = 1) {
-  for (const box of pg.querySelectorAll<HTMLElement>('.fitw')) {
-    // A chart continued from the previous page keeps that page's size and layout.
-    if (box.dataset.twin) continue;
-    const t = box.firstElementChild as HTMLElement;
-    const chart = t.querySelector('.chart');
-    const tbody = chart?.querySelector('tbody');
-    if (tbody) tagColumns(tbody);
-    t.style.zoom = '';
-    chart?.classList.remove('compact');
-    const zoomNeeded = () => Math.min(1, box.clientWidth / t.scrollWidth);
-    // Too wide to read when shrunk: try the compact layout first.
-    if (chart && zoomNeeded() * pageZoom < MIN_CHART_ZOOM) chart.classList.add('compact');
-    const z = zoomNeeded();
-    if (z < 1) t.style.zoom = String(z);
-    // What the reader sees is the chart's zoom times the page's.
-    if (z * pageZoom < MIN_CHART_ZOOM) pg.dataset.smallChart = (z * pageZoom).toFixed(2);
-    else delete pg.dataset.smallChart;
-  }
 }
 
 function paginate(m: Mode): Page[] {
@@ -265,7 +177,7 @@ function paginate(m: Mode): Page[] {
     const first = newPage(s, kind);
     for (const child of s.children) first.content.append(child.cloneNode(true));
     measure.append(first.pg);
-    const zoom = s.dataset.fit !== undefined ? fitPage(first.pg, first.content) : (fitWide(first.pg), 1);
+    const zoom = s.dataset.fit !== undefined ? fitPage(first.pg, first.content) : 1;
     out.push({ el: first.pg, ...meta, anchor: s.dataset.anchor, zoom });
 
     if (s.dataset.page !== 'flow') continue;
@@ -291,8 +203,6 @@ function paginate(m: Mode): Page[] {
         cur.pg.dataset.overflow = '1';
         break;
       }
-      mendTables(cur.pg, cont.pg);
-      fitWide(cont.pg, zoom);
       out.push({ el: cont.pg, ...meta, anchor: undefined, continued: true, zoom });
       cur = cont;
     }
@@ -405,6 +315,7 @@ function build(m: Mode) {
     units = [...pad.querySelectorAll<HTMLElement>('.sheet')];
   }
   paintTicks();
+  paintScales();
   units.forEach((u, i) =>
     u.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('a, button, [data-tick]')) return;
@@ -544,20 +455,82 @@ function onTick(e: MouseEvent) {
   paintTicks();
 }
 
+// ---------- scaling (shared with the recipe page) ----------
+
+function readScale(recipe: string): number {
+  try {
+    return Number(localStorage.getItem(`scale:${recipe}`) ?? 1) || 1;
+  } catch {
+    return 1;
+  }
+}
+
+/** Show every recipe's amounts at its chosen scale. */
+function paintScales() {
+  const yields = new Map<string, { qty: number; unit: string; singular: string | undefined }>();
+  for (const w of fit.querySelectorAll<HTMLElement>('[data-book-scale]')) {
+    const recipe = w.closest<HTMLElement>('.pg')?.dataset.recipe;
+    if (recipe) yields.set(recipe, { qty: Number(w.dataset.base), unit: w.dataset.unit!, singular: w.dataset.singular || undefined });
+  }
+  const cache = new Map<string, number>();
+  const factorOf = (el: Element) => {
+    const recipe = el.closest<HTMLElement>('.pg')?.dataset.recipe;
+    if (!recipe) return undefined;
+    if (!cache.has(recipe)) cache.set(recipe, readScale(recipe));
+    return { recipe, f: cache.get(recipe)! };
+  };
+  for (const el of fit.querySelectorAll<HTMLElement>('[data-scale-qty]')) {
+    const r = factorOf(el);
+    if (r) el.textContent = formatQty({ qty: Number(el.dataset.qty), unit: el.dataset.unit as 'g' | 'each' }, r.f);
+  }
+  for (const el of fit.querySelectorAll<HTMLElement>('[data-scale-alt]')) {
+    const r = factorOf(el);
+    if (r) el.hidden = r.f !== 1;
+  }
+  for (const el of fit.querySelectorAll<HTMLElement>('[data-scale-yield]')) {
+    const r = factorOf(el);
+    const y = r && yields.get(r.recipe);
+    if (r && y) el.textContent = formatYield(y, r.f);
+  }
+  for (const b of fit.querySelectorAll<HTMLElement>('[data-book-scale] [data-factor]')) {
+    const r = factorOf(b);
+    if (r) b.setAttribute('aria-pressed', String(Number(b.dataset.factor) === r.f));
+  }
+}
+
+function onScale(e: MouseEvent) {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-book-scale] [data-factor]');
+  const recipe = b?.closest<HTMLElement>('.pg')?.dataset.recipe;
+  if (!b || !recipe) return;
+  const f = Number(b.dataset.factor);
+  try {
+    if (f === 1) localStorage.removeItem(`scale:${recipe}`);
+    else localStorage.setItem(`scale:${recipe}`, String(f));
+  } catch {
+    /* not remembered */
+  }
+  paintScales();
+}
+
 // ---------- fitting to the window ----------
 
 function layout() {
-  const w = stage.clientWidth - 24;
-  const h = stage.clientHeight - 16;
+  const w = stage.clientWidth - 16;
+  const h = stage.clientHeight - 12;
   // Room for the fore-edge tabs beside the spread.
   const spreadScale = Math.min(w / (CANVAS.spread.w * 2 + 80), h / CANVAS.spread.h);
-  const padScale = Math.min(w / CANVAS.pad.w, h / (CANVAS.pad.h + COIL_GAP));
+  // The notepad's page takes the screen's shape, so it fills the room left.
+  const padW = w >= PAD_WIDTH.wideFrom ? PAD_WIDTH.wide : PAD_WIDTH.narrow;
+  const padH = Math.round(Math.min(PAD_HEIGHT.max, Math.max(PAD_HEIGHT.min, (h / w) * padW - COIL_GAP)));
+  const padScale = Math.min(w / padW, h / (padH + COIL_GAP));
   const want: Mode = padScale > spreadScale * 1.4 ? 'pad' : 'spread';
-  if (want !== mode) {
+  const reshape = want === 'pad' && (Math.abs(padH - CANVAS.pad.h) > 24 || padW !== CANVAS.pad.w);
+  if (want !== mode || reshape) {
     // The chapter strip appears in pad mode and changes the room left for the
     // book, so measure again once this layout has applied.
     requestAnimationFrame(layout);
     const keep = mode ? currentAnchor() : location.hash.slice(1) || undefined;
+    if (want === 'pad') CANVAS.pad = { w: padW, h: padH };
     build(want);
     pos = 0;
     for (const u of units) u.style.transition = 'none';
@@ -568,7 +541,7 @@ function layout() {
   const { w: pw, h: ph } = CANVAS[mode!];
   const W = mode === 'spread' ? pw * 2 : pw;
   const H = mode === 'spread' ? ph : ph + COIL_GAP;
-  const s = Math.min(mode === 'spread' ? spreadScale : padScale, 1.4);
+  const s = Math.min(mode === 'spread' ? spreadScale : Math.min(w / pw, h / H), MAX_SCALE);
   fit.style.width = `${W}px`;
   fit.style.height = `${H}px`;
   fit.style.transform = `translate(-50%, -50%) scale(${s})`;
@@ -598,8 +571,12 @@ function start() {
   next.addEventListener('click', () => go(1));
   stage.addEventListener('click', onLink);
   stage.addEventListener('click', onTick);
+  stage.addEventListener('click', onScale);
   // Ticks made on a recipe page in another tab show up when you come back.
-  addEventListener('focus', paintTicks);
+  addEventListener('focus', () => {
+    paintTicks();
+    paintScales();
+  });
   strip.addEventListener('click', onLink);
   addEventListener('popstate', () => {
     const a = location.hash.slice(1);
@@ -640,7 +617,6 @@ function exposeForTests() {
       anchor: p.anchor,
       overflow: p.el.dataset.overflow === '1',
       over: p.el.dataset.overflow === '1' ? [p.el.scrollWidth - p.el.clientWidth, p.el.scrollHeight - p.el.clientHeight] : null,
-      smallChart: p.el.dataset.smallChart ? Number(p.el.dataset.smallChart) : null,
       recipe: p.el.dataset.recipe ?? null,
       continued: p.continued === true,
       zoom: p.zoom ?? 1,

@@ -19,19 +19,19 @@ ingredients:
   - { id: icing, item: icing sugar, qty: 400, unit: g }
   - { id: vanilla, item: vanilla, qty: 5, unit: g }
 steps:
-  - { do: sift, use: [flour, cocoa, soda], id: dry }
-  - { do: whisk, use: [sugar, eggs], start: true }
-  - { do: stream in, use: [oil] }
+  - { do: sift, use: [flour, cocoa, soda], id: dry, minutes: 2 }
+  - { do: whisk, use: [sugar, eggs], start: true, minutes: 2 }
+  - { do: stream in, use: [oil], minutes: 2 }
   - { do: beat, detail: 2 min }
-  - { do: fold in, use: [dry] }
-  - { do: stir in, use: [buttermilk] }
-  - { do: whisk in, use: [coffee] }
+  - { do: fold in, use: [dry], minutes: 2 }
+  - { do: stir in, use: [buttermilk], minutes: 2 }
+  - { do: whisk in, use: [coffee], minutes: 2 }
   - { do: rest, detail: 10 min }
   - { do: pour, detail: two pans }
   - { do: bake, detail: 175 °C · 30 min, id: sponges }
-  - { do: boil, use: [syrup-sugar, syrup-water], start: true, id: syrup }
-  - { do: beat, use: [butter, icing, vanilla], start: true, id: frosting }
-  - { do: soak, use: [sponges, syrup], start: true }
+  - { do: boil, use: [syrup-sugar, syrup-water], start: true, id: syrup, minutes: 2 }
+  - { do: beat, use: [butter, icing, vanilla], start: true, id: frosting, minutes: 2 }
+  - { do: soak, use: [sponges, syrup], start: true, minutes: 2 }
   - { do: stack and frost, use: [frosting], minutes: 30 }
   - { do: chill, minutes: 60 }
 ---

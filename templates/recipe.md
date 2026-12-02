@@ -21,8 +21,9 @@ ingredients:
 steps:
   - do:
     use: []
-    # detail:                 # time, temperature, cue
-    # minutes:                # how long it takes; needed for every step after the last ingredient
+    # detail:                 # what to look for: temperature, speed, "until doubled"
+    # minutes:                # how long it takes (this, a detail, or both)
+    # text:                   # the step written out, if needed: "Heat {butter} until it foams."
     # id:                     # name the result of a sub-assembly
     # start: true             # begin a new sub-assembly
 

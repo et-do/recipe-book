@@ -8,5 +8,5 @@ ingredients:
   - { id: vinegar, item: vinegar, qty: 30, unit: g }
   - { id: salt, item: salt, qty: null, note: to taste }
 steps:
-  - { do: shake, use: [oil, vinegar, salt] }
+  - { do: shake, use: [oil, vinegar, salt], minutes: 2 }
 ---
