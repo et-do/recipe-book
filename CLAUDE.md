@@ -20,38 +20,46 @@ it from git (`git fetch`, `git status`, `git log origin/main`) and the code.
   redirects to `/` (keeping the `#slug`).
 - **Look: quiet type, the recipes carry the personality.** Literata for
   titles and text, Inter for interface and numbers, warm paper, deep green
-  accent (the book's cloth cover). Each recipe has a **mark**, its chart
-  drawn small (`src/lib/recipe/mark.ts`, `RecipeMark.astro`): on the cover,
-  in the List, and in place of a photo. No slogans, no repeated titles, one
+  accent (the book's cloth cover). Each recipe has a **mark**, a small
+  diagram of how its ingredients come together, drawn from its steps
+  (`src/lib/recipe/mark.ts`, `RecipeMark.astro`): on the cover, in the
+  List, and in place of a photo. No slogans, no repeated titles, one
   search box. The owner rejected an "editorial magazine" look as
   derivative; avoid stock design tropes and filler. For new design work,
   show the owner screenshots before building.
 - **Book**: coil binder, 3D page turns, keyboard / swipe / click,
   divider tabs attached to their chapter's sheet, linked contents, `#slug`
-  addresses. Every recipe follows one fixed template, two spreads: About |
-  Gather, Bring it together | Then (documented in `docs/recipe-format.md`,
-  "Where things appear", and enforced by the book check). Pages are fitted
-  rather than patched: no filler pages inside a recipe. On narrow screens a
-  top-bound notepad. It must work for any recipe from the YAML alone: pages
+  addresses, scale buttons and tappable ingredients. Every recipe follows
+  one fixed template: About | Ingredients, then the Method from a left-hand
+  page (documented in `docs/recipe-format.md`, "Where things appear", and
+  enforced by the book check). Pages are fitted rather than patched: no
+  filler pages inside a recipe. On narrow screens a top-bound notepad whose
+  page takes the screen's shape. It must work for any recipe from the YAML alone: pages
   are laid out in the browser (`src/scripts/book.ts`) from source rendered
   by `src/pages/index.astro`, and `npm run check:book` (CI, on real content
   and on the test fixtures in `test/fixtures/content`) fails if any page
-  overflows or a chart becomes too small to read. When the book changes,
-  run it and look at the screenshots it can save (`--shots <dir>`).
+  overflows or a recipe breaks the template. It runs at desktop, iPad
+  (landscape and portrait) and iPhone sizes. When the book changes, run it
+  and look at the screenshots it can save (`--shots <dir>`).
+- **Cooking on an iPad or phone is the main use.** Recipe pages have:
+  tickable ingredients, steps you check off, a timer on every timed step
+  (chimes; survives reloads; tray at the bottom), clock times for "Then",
+  "Keep screen on" (wake lock), and the scaler. Keep tap targets 44 px,
+  text boxes 16 px or more (or iOS zooms), and mind safe areas.
 
 ## What the owner wants
 
 - A repo that is well organised and obvious to add recipes to.
-- Recipe pages built around a "Cooking for Engineers" chart (ingredient
-  rows, action cells spanning the rows they combine), plus whatever else
-  helps: ratios, substitutions, scaling.
+- Recipes laid out the traditional way (ingredients, then numbered steps)
+  and written so they can't be misread: amounts in the steps, a time or cue
+  on every step. The owner tried a "Cooking for Engineers" chart and dropped
+  it as hard to read; don't bring it back.
 - Grams for every ingredient that can sensibly be weighed.
 - Real recipes only. Never add placeholder or example recipes to
   `content/`. The brownie example lives only in `docs/recipe-format.md`
   and the test fixtures.
 - Suggestions welcome, but propose them; don't add scope unasked. Proposed
-  and not yet approved: baker's percentages; cook mode (large type, screen
-  wake lock, tick-off ingredients); print stylesheet for a real binder;
+  and not yet approved: baker's percentages; print stylesheet for a real binder;
   per-recipe log of tweaks; ingredient pages as the home for substitutions
   and densities.
 
@@ -64,7 +72,7 @@ it from git (`git fetch`, `git status`, `git log origin/main`) and the code.
     templates/recipe.md      starting point for a recipe
     docs/recipe-format.md    the recipe format (v1, enforced)
     docs/commits.md          commit types and how releases work
-    src/lib/recipe/          schema, step rules, chart layout, phases, groups, scaling (tested)
+    src/lib/recipe/          schema, step rules, phases, groups, sentences, marks, scaling (tested)
     src/lib/wiki/            [[link]] resolution and Markdown plugins (tested)
     src/components/, src/pages/, src/layouts/, src/styles/   the site
     src/pages/index.astro, src/scripts/book.ts, src/styles/book.css   the book (home page)
@@ -79,7 +87,7 @@ The site reads `content/` from the repo root. Recipes never live in `src/`.
 - Read `docs/recipe-format.md` before touching a recipe or the schema. Keep
   the format doc, `src/lib/recipe/schema.ts` and `templates/recipe.md` in
   step.
-- Recipes are data: the chart, method, scaling and book pages are all
+- Recipes are data: the method, scaling, marks and book pages are all
   generated from the frontmatter.
 - Entry id = file name; category = folder. Slugs are unique across recipes,
   ingredients and techniques, and permanent once published.

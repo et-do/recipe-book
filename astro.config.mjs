@@ -12,19 +12,6 @@ export default defineConfig({
   markdown: {
     processor: satteri({ mdastPlugins: [wikilinks, recipeSections] }),
   },
-  integrations: [
-    {
-      // Dev-only pages (fixture previews); never part of the built site.
-      name: 'dev-pages',
-      hooks: {
-        'astro:config:setup': ({ command, injectRoute }) => {
-          if (command === 'dev') {
-            injectRoute({ pattern: '/dev/charts', entrypoint: './src/dev/charts.astro' });
-          }
-        },
-      },
-    },
-  ],
   server: {
     // Listen on all interfaces so the devcontainer's forwarded port works
     // (same as passing --host).

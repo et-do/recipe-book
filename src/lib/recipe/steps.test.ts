@@ -152,8 +152,22 @@ describe('recipe schema', () => {
     yield: { qty: 1, unit: 'jar' },
     time: { active: 5, total: 5 },
     ingredients: [{ id: 'oil', item: 'olive oil', qty: 90, unit: 'g' }],
-    steps: [{ do: 'pour', use: ['oil'] }],
+    steps: [{ do: 'pour', use: ['oil'], minutes: 5 }],
   };
+
+  it('requires every step to say how long or how you know it is done', () => {
+    const r = recipe.safeParse({ ...base, steps: [{ do: 'pour', use: ['oil'] }] });
+    expect(r.success).toBe(false);
+    expect(r.error!.issues[0]!.message).toMatch(/add minutes or a detail/);
+    expect(recipe.safeParse({ ...base, steps: [{ do: 'pour', use: ['oil'], detail: 'slowly' }] }).success).toBe(true);
+  });
+
+  it('checks the placeholders in a step text', () => {
+    const ok = recipe.safeParse({ ...base, steps: [{ do: 'pour', use: ['oil'], minutes: 1, text: 'Pour {oil}.' }] });
+    expect(ok.success).toBe(true);
+    const bad = recipe.safeParse({ ...base, steps: [{ do: 'pour', use: ['oil'], minutes: 1, text: 'Pour {oyl}.' }] });
+    expect(bad.error!.issues[0]!.message).toMatch(/\{oyl\} is not an ingredient/);
+  });
 
   it('accepts a minimal recipe and fills defaults', () => {
     const r = recipe.parse(base);
@@ -184,7 +198,7 @@ describe('recipe schema', () => {
       recipe.safeParse({
         ...base,
         ingredients: [{ id: 'Olive_Oil', item: 'oil', qty: 1, unit: 'g' }],
-        steps: [{ do: 'pour', use: ['Olive_Oil'] }],
+        steps: [{ do: 'pour', use: ['Olive_Oil'], minutes: 5 }],
       }).success,
     ).toBe(false);
   });
@@ -211,7 +225,7 @@ describe('recipe schema', () => {
   });
 
   it('surfaces step issues with a path to the step', () => {
-    const r = recipe.safeParse({ ...base, steps: [{ do: 'pour', use: ['oil', 'salt'] }] });
+    const r = recipe.safeParse({ ...base, steps: [{ do: 'pour', use: ['oil', 'salt'], minutes: 5 }] });
     expect(r.error?.issues).toContainEqual(
       expect.objectContaining({ path: ['steps', 0], message: 'step 1 ("pour"): "salt" is not an ingredient id or a step id' }),
     );

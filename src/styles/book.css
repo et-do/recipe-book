@@ -726,62 +726,6 @@ body[data-mode='pad'] .book-stage {
   font-size: 13px;
 }
 
-/* at a glance */
-.pg .fitw {
-  width: 100%;
-}
-.pg .fitw .chart {
-  font-size: 12.5px;
-}
-/* Compact chart for many steps: step names run vertically and ingredient
-   names wrap, so the chart stays readable instead of shrinking. */
-.pg .chart.compact .step {
-  padding: 8px 3px;
-}
-.pg .chart.compact .do {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  margin: 0 auto;
-  white-space: nowrap;
-}
-/* Step cells carried over from the previous page. */
-.pg .chart .step.continued {
-  background-image: repeating-linear-gradient(135deg, transparent 0 5px, rgb(0 0 0 / 0.06) 5px 6px);
-}
-.pg .chart.compact .item {
-  white-space: normal;
-  min-width: 7em;
-  max-width: 10em;
-}
-/* In the book the chart is the method for "Bring it together", so its
-   details (times, temperatures) stay; ingredient notes and spoon measures
-   are on the ingredients page. */
-.pg .chart :is(.note, .alt) {
-  display: none;
-}
-.pg .chart .detail {
-  font-size: 0.78em;
-}
-.book-app .pg .chart-notes {
-  font-size: 12.5px;
-  line-height: 1.45;
-  margin-top: 12px;
-}
-.book-app .pg .chart-notes li {
-  grid-template-columns: 18px 1fr;
-  padding: 3px 0;
-}
-.book-app .pg .chart-notes li::before {
-  font-size: 10.5px;
-}
-.pg .prep {
-  list-style: none;
-  padding: 0;
-  margin: -6px 0 12px;
-  font: italic 400 13px/1.4 var(--serif);
-  color: var(--muted);
-}
-
 /* Ingredients you've ticked (here or on the recipe page). */
 .pg .ing li[data-tick] {
   cursor: pointer;
@@ -793,117 +737,110 @@ body[data-mode='pad'] .book-stage {
   text-decoration: line-through;
 }
 
-/* "Then" (RecipeThen) at page size. */
-.book-app .pg .then li {
-  grid-template-columns: 26px 1fr;
-  padding: 8px 0;
-  font-size: 13px;
-}
-.book-app .pg .then li::before {
-  font-size: 17px;
-}
-.book-app .pg .then .row {
-  grid-template-columns: minmax(70px, 110px) 1fr 66px;
-  gap: 10px;
-}
-.book-app .pg .then .detail {
-  font-size: 12px;
-}
-.book-app .pg .then .tip {
-  font-size: 12.5px;
-  line-height: 1.45;
-}
-.book-app .pg .then .foot {
-  font-size: 12px;
-}
-.pg .chart .step {
-  min-width: 0;
-  padding-inline: 0.45em;
-}
-.pg .tl {
-  margin-top: 24px;
-}
-.pg .tl h4 {
-  font: 600 9.5px var(--sans);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin: 0 0 8px;
-  padding-bottom: 5px;
-  border-bottom: 1px solid var(--ink);
-}
-.pg .tl-row {
-  display: grid;
-  grid-template-columns: 96px 1fr 76px;
+/* Scale buttons on a recipe's Ingredients page. */
+.book-scale {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  padding: 3px 0;
+  gap: 6px;
+  margin: -4px 0 16px;
+  font-size: 12px;
 }
-.pg .tl-row span:first-letter {
+.book-scale .label {
+  font: 600 9.5px var(--sans);
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-}
-.pg .tl-row i {
-  height: 7px;
-  border-radius: 9px;
-  background: var(--line);
-  overflow: hidden;
-}
-.pg .tl-row i span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  border-radius: 9px;
-}
-.pg .tl-row em {
-  white-space: nowrap;
-  font-style: normal;
   color: var(--muted);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+  margin-right: 2px;
+}
+.book-scale button {
+  font: 600 12px var(--sans);
+  min-width: 34px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+.book-scale button[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.book-scale .makes {
+  margin-left: 4px;
+  color: var(--muted);
 }
 
-/* method (RecipeMethod, resized for the page) */
-.book-app .pg .method h2 {
-  font: 500 24px/1.15 var(--serif);
-  margin: 0 0 6px;
+/* The method (RecipeMethod) at page size. Sizes in px: page-relative. */
+.book-app .pg .method .prep {
+  padding-bottom: 8px;
+  margin-bottom: 2px;
 }
-.book-app .pg .method h3 {
+.book-app .pg .method .prep h3 {
   font-size: 9.5px;
-  margin-top: 16px;
-  padding-bottom: 5px;
 }
-.book-app .pg .method ol li {
+.book-app .pg .method .prep ul {
+  font: italic 400 13px/1.45 var(--serif);
+  color: var(--muted);
+  margin-top: 5px;
+}
+.book-app .pg .method ol > li {
   grid-template-columns: 30px 1fr;
-  padding: 7px 0;
-  font-size: 13.5px;
-  line-height: 1.42;
+  gap: 0 6px;
+  padding: 9px 0;
 }
-.book-app .pg .method ol li::before {
-  font-size: 19px;
-  line-height: 1.2;
+.book-app .pg .method .n {
+  width: 24px;
+  height: 24px;
+  font-size: 13px;
+  border-width: 1.2px;
+}
+.book-app .pg .method .say {
+  font-size: 14px;
+  line-height: 1.45;
+  margin-top: 1px;
+}
+.book-app .pg .method .meta {
+  font-size: 12px;
+  margin-top: 3px;
+  gap: 2px 10px;
+}
+.book-app .pg .method .time {
+  font-size: 12px;
+}
+.book-app .pg .method .bar {
+  height: 5px;
+  margin-top: 6px;
 }
 .book-app .pg .method .tip {
   font-size: 13px;
   line-height: 1.45;
-}
-.book-app .pg .method .prep ul {
-  margin-top: 6px;
-  font-size: 13.5px;
+  margin-top: 4px;
 }
 
-/* blank notes page */
-
+/* ---------- iPhone / iPad ---------- */
+.book-app {
+  /* Keep clear of the notch and rounded corners in landscape. */
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-top: env(safe-area-inset-top, 0px);
+  /* A book, not a document: no text-selection callouts or tap flashes. */
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Phones: every pixel goes to the page. */
+body[data-mode='pad'] .book-hint {
+  display: none;
+}
+body[data-mode='pad'] .book-controls {
+  padding-top: 0.3rem;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .book-app {
     --flip: 0s;
   }
-}
-
-/* A section that carries on under the end of the previous one. */
-.pg .joined {
-  margin-top: 26px;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
 }

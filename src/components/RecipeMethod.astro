@@ -1,0 +1,364 @@
+---
+/**
+ * The method: "Before you start", "Bring it together" and "Then" (see
+ * lib/recipe/phases.ts), each step a sentence with its amounts (scaled with
+ * the scaler), then how long and what to look for, then its tip.
+ *
+ * On the recipe page (`interactive`) each step's number checks it off, its
+ * time starts a timer, and "Then" steps show a bar to scale and a clock time
+ * from a chosen start. The book shows the same text without the controls.
+ * `part` limits it to one phase (the book puts them on facing pages).
+ */
+import { formatMinutes } from '../lib/content';
+import { formatQty } from '../lib/recipe/format';
+import { splitPhases, timeline } from '../lib/recipe/phases';
+import { ingredientLabels, stepSentence } from '../lib/recipe/sentence';
+import type { Recipe } from '../lib/recipe/schema';
+import { scanContent, wikilinksToHtml } from '../lib/wiki/index';
+
+interface Props {
+  recipe: Pick<Recipe, 'prep' | 'ingredients' | 'steps' | 'time'>;
+  linkIngredient?: (ing: Recipe['ingredients'][number]) => string | undefined;
+  /** For error messages about broken links. */
+  where?: string;
+  part?: 'all' | 'together' | 'then';
+  interactive?: boolean;
+  /** Phase headings ("Bring it together", "Then"); off when the page has its own. */
+  titles?: boolean;
+}
+
+const { recipe, linkIngredient = () => undefined, where = 'a recipe', part = 'all', interactive = false, titles = true } = Astro.props;
+const { prep, ingredients, steps } = recipe;
+const { together } = splitPhases(steps);
+const entries = timeline(steps, recipe.time.total);
+const startsAt = new Map(entries.map((e) => [e.step, e.startsAt]));
+const clocked = interactive && entries.length > 0 && entries.every((e) => e.startsAt !== undefined);
+const longest = Math.max(1, ...entries.map((e) => e.minutes ?? 0));
+const labels = ingredientLabels(ingredients, steps);
+const index = scanContent();
+const rich = (text: string, i: number) => wikilinksToHtml(text, index, `${where}, step ${i + 1}`);
+
+const phases = [
+  { key: 'together', title: 'Bring it together', from: 0, to: together },
+  { key: 'then', title: 'Then', from: together, to: steps.length },
+].filter((p) => p.to > p.from && (part === 'all' || part === p.key));
+const titled = titles && (part !== 'all' || phases.length > 1);
+---
+
+<div class:list={['method', { interactive }]}>
+  {
+    prep.length > 0 && part !== 'then' && (
+      <div class="prep">
+        <h3>Before you start</h3>
+        <ul>
+          {prep.map((line) => (
+            <li>{line}</li>
+          ))}
+        </ul>
+      </div>
+    )
+  }
+  {
+    phases.map((phase) => (
+      <section class="phase" data-phase={phase.key} data-total={recipe.time.total}>
+        {titled && (
+          <div class="phase-head">
+            <h3>{phase.title}</h3>
+            {phase.key === 'then' && clocked && (
+              <label class="start" hidden data-clock>
+                Start at <input type="time" value="09:00" />
+                <span>
+                  ready <b data-ready />
+                </span>
+              </label>
+            )}
+          </div>
+        )}
+        <ol>
+          {steps.slice(phase.from, phase.to).map((step, k) => {
+            const i = phase.from + k;
+            const timed = phase.key === 'then' && step.minutes;
+            return (
+              <li data-step={i} data-starts={startsAt.get(i)}>
+                {interactive ? (
+                  <button type="button" class="n" data-check aria-pressed="false" aria-label={`Step ${i + 1}: mark done`}>
+                    {i + 1}
+                  </button>
+                ) : (
+                  <span class="n">{i + 1}</span>
+                )}
+                <div class="body">
+                  <p class="say">
+                    {stepSentence(ingredients, steps, i).map((piece) =>
+                      piece.kind === 'text' ? (
+                        piece.text
+                      ) : piece.kind === 'named' ? (
+                        <span class="named">{piece.name}</span>
+                      ) : (
+                        <span class="ing">
+                          {ingredients[piece.row]!.qty !== null && (
+                            <>
+                              <span
+                                class="amt"
+                                data-scale-qty
+                                data-qty={ingredients[piece.row]!.qty}
+                                data-unit={ingredients[piece.row]!.unit}
+                              >
+                                {formatQty(ingredients[piece.row]!)}
+                              </span>{' '}
+                            </>
+                          )}
+                          {linkIngredient(ingredients[piece.row]!) ? (
+                            <a href={linkIngredient(ingredients[piece.row]!)}>{labels[piece.row]}</a>
+                          ) : (
+                            labels[piece.row]
+                          )}
+                        </span>
+                      ),
+                    )}
+                    {!step.text && '.'}
+                  </p>
+                  {(step.minutes || step.detail) && (
+                    <p class="meta">
+                      {step.minutes &&
+                        (interactive ? (
+                          <button
+                            type="button"
+                            class="time"
+                            data-timer={step.minutes}
+                            data-label={`Step ${i + 1}: ${step.do}`}
+                            aria-label={`Start a ${formatMinutes(step.minutes)} timer`}
+                          >
+                            <svg viewBox="0 0 16 16" aria-hidden="true">
+                              <circle cx="8" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.4" />
+                              <path d="M8 6v3l2 1.5M6.5 2h3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                            </svg>
+                            <span data-timer-text>{formatMinutes(step.minutes)}</span>
+                          </button>
+                        ) : (
+                          <span class="time">{formatMinutes(step.minutes)}</span>
+                        ))}
+                      {step.detail && <span class="detail" set:html={rich(step.detail, i)} />}
+                      {clocked && phase.key === 'then' && <span class="at" data-at />}
+                    </p>
+                  )}
+                  {timed && (
+                    <span class="bar" aria-hidden="true">
+                      <span style={`width:${((step.minutes ?? 0) * 100) / longest}%`} />
+                    </span>
+                  )}
+                  {step.note && <p class="tip" set:html={rich(step.note, i)} />}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+    ))
+  }
+</div>
+
+<style>
+  .prep {
+    padding-bottom: 0.9rem;
+    margin-bottom: 0.4rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .prep ul {
+    margin: 0.5rem 0 0;
+    padding-left: 1.1rem;
+  }
+  h3 {
+    font: 600 0.7rem/1 var(--sans);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0;
+  }
+  .phase + .phase {
+    margin-top: 2rem;
+  }
+  .phase-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    border-bottom: 1px solid var(--ink);
+    padding-bottom: 0.55rem;
+    min-height: 2.4rem;
+  }
+  .start {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.88rem;
+    color: var(--muted);
+  }
+  .start[hidden] {
+    display: none;
+  }
+  .start input {
+    font: 600 1rem var(--sans);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+    padding: 0.2em 0.4em;
+    background: #fff;
+  }
+  .start b {
+    color: var(--ink);
+  }
+  ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  ol > li {
+    display: grid;
+    grid-template-columns: 2.75rem 1fr;
+    gap: 0 0.6rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--line);
+    transition: opacity 0.2s ease;
+  }
+  .n {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font: 500 1.05rem/1 var(--serif);
+    color: var(--accent);
+    border: 1.5px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    background: none;
+    padding: 0;
+  }
+  button.n {
+    cursor: pointer;
+  }
+  button.n:hover {
+    border-color: var(--accent);
+  }
+  /* Done: the number becomes a tick and the step fades back. */
+  ol > li.done {
+    opacity: 0.45;
+  }
+  ol > li.done .n {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: transparent;
+    position: relative;
+  }
+  ol > li.done .n::after {
+    content: '';
+    position: absolute;
+    width: 0.55rem;
+    height: 0.95rem;
+    border: solid #fff;
+    border-width: 0 2.5px 2.5px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+  /* The next step to do. */
+  .interactive li.next .n {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
+  }
+  .say {
+    margin: 0.25rem 0 0;
+    font-size: 1.05rem;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .amt {
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .ing a {
+    color: inherit;
+    text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+  .named {
+    font-style: italic;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.75rem;
+    margin: 0.4rem 0 0;
+    font-size: 0.92rem;
+    color: var(--muted);
+  }
+  .time {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font: 600 0.88rem var(--sans);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  button.time {
+    padding: 0.35rem 0.75rem;
+    min-height: 2.25rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #fff;
+    cursor: pointer;
+  }
+  button.time:hover {
+    border-color: var(--ink);
+  }
+  button.time svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  button.time.running {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.time.ringing {
+    background: #b9852a;
+    border-color: #b9852a;
+    color: #fff;
+    animation: ring 0.6s ease-in-out infinite alternate;
+  }
+  @keyframes ring {
+    to {
+      transform: scale(1.06);
+    }
+  }
+  .detail :global(a) {
+    color: var(--accent);
+  }
+  .at {
+    margin-left: auto;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .bar {
+    display: block;
+    height: 0.4rem;
+    margin-top: 0.55rem;
+    border-radius: 99px;
+    background: var(--soft);
+    overflow: hidden;
+  }
+  .bar span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    border-radius: 99px;
+  }
+  .tip {
+    margin: 0.45rem 0 0;
+    font: italic 400 1rem/1.5 var(--serif);
+    color: #4d4842;
+  }
+  .tip :global(a) {
+    color: var(--accent);
+  }
+</style>

@@ -28,6 +28,15 @@ const { active, bookHref = '/', listHref = '/recipes/', tone = 'paper' } = Astro
       <a href={listHref} aria-current={active === 'list' ? 'page' : undefined} data-switch="list">List</a>
     </nav>
     <SiteSearch />
+    <a class="search-icon" href="/search/" aria-label="Search">
+      <svg viewBox="0 0 20 20" aria-hidden="true"
+        ><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path
+          d="M13 13l4.5 4.5"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"></path></svg
+      >
+    </a>
   </div>
 </header>
 
@@ -36,6 +45,7 @@ const { active, bookHref = '/', listHref = '/recipes/', tone = 'paper' } = Astro
     position: sticky;
     top: 0;
     z-index: 40;
+    padding-top: env(safe-area-inset-top, 0px);
   }
   .paper {
     background: color-mix(in srgb, var(--bg) 92%, transparent);
@@ -68,8 +78,8 @@ const { active, bookHref = '/', listHref = '/recipes/', tone = 'paper' } = Astro
     background: rgb(0 0 0 / 0.07);
   }
   .switch a {
-    font: 500 0.85rem/1 var(--sans);
-    padding: 0.45rem 1.15rem;
+    font: 500 0.88rem/1 var(--sans);
+    padding: 0.6rem 1.2rem;
     border-radius: 999px;
     color: var(--muted);
     text-decoration: none;
@@ -86,7 +96,32 @@ const { active, bookHref = '/', listHref = '/recipes/', tone = 'paper' } = Astro
     justify-self: end;
   }
 
+  .search-icon {
+    display: none;
+  }
   @media (max-width: 640px) {
+    /* In the book, the page needs the height: search becomes an icon. */
+    .desk .inner > :global(.site-search) {
+      display: none;
+    }
+    .desk .search-icon {
+      display: grid;
+      place-items: center;
+      justify-self: end;
+      width: 2.75rem;
+      height: 2.75rem;
+      border-radius: 50%;
+      color: var(--ink);
+      background: rgb(255 255 255 / 0.55);
+      border: 1px solid rgb(0 0 0 / 0.1);
+    }
+    .desk .search-icon svg {
+      width: 1.15rem;
+      height: 1.15rem;
+    }
+    .desk .inner {
+      grid-template-columns: 1fr auto auto;
+    }
     .inner {
       grid-template-columns: auto auto;
       justify-content: space-between;

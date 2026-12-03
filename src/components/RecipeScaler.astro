@@ -14,11 +14,13 @@ import type { Recipe } from '../lib/recipe/schema';
 import { formatYield } from '../lib/recipe/format';
 
 interface Props {
+  /** Recipe slug: the scale is remembered per recipe, shared with the book. */
+  slug: string;
   yield: Recipe['yield'];
 }
 
-const { yield: y } = Astro.props;
-const presets = [0.5, 1, 2];
+const { slug, yield: y } = Astro.props;
+const presets = [0.5, 1, 2, 3];
 const unitLabel = formatYield(y).replace(/^\S+\s/, '');
 ---
 
@@ -28,6 +30,7 @@ const unitLabel = formatYield(y).replace(/^\S+\s/, '');
   data-base={y.qty}
   data-unit={y.unit}
   data-singular={y.singular ?? ''}
+  data-slug={slug}
   data-pagefind-ignore
   hidden
 >
@@ -59,6 +62,7 @@ const unitLabel = formatYield(y).replace(/^\S+\s/, '');
     const unitLabel = root.querySelector<HTMLElement>('[data-scaler-unit]')!;
     const status = root.querySelector<HTMLElement>('[data-scaler-status]')!;
     const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-factor]')];
+    const key = `scale:${root.dataset.slug}`;
 
     const apply = (factor: number, { fromInput = false } = {}) => {
       for (const el of document.querySelectorAll<HTMLElement>('[data-scale-qty]')) {
@@ -80,6 +84,12 @@ const unitLabel = formatYield(y).replace(/^\S+\s/, '');
           ? ''
           : `Amounts scaled ×${Math.round(factor * 100) / 100}. Spoon measures are hidden; times, temperatures and pan sizes are unchanged.`;
 
+      try {
+        if (factor === 1) localStorage.removeItem(key);
+        else localStorage.setItem(key, String(factor));
+      } catch {
+        /* not remembered */
+      }
       const url = new URL(location.href);
       if (factor === 1) url.searchParams.delete('makes');
       else url.searchParams.set('makes', String(scaleQty(base, factor)));
@@ -92,8 +102,16 @@ const unitLabel = formatYield(y).replace(/^\S+\s/, '');
     });
     for (const b of buttons) b.addEventListener('click', () => apply(Number(b.dataset.factor)));
 
+    // A shared link (?makes=) wins; otherwise the last scale used here or in the book.
     const initial = Number(new URL(location.href).searchParams.get('makes'));
+    let stored = 1;
+    try {
+      stored = Number(localStorage.getItem(key) ?? 1) || 1;
+    } catch {
+      /* default */
+    }
     if (Number.isFinite(initial) && initial > 0 && initial !== base) apply(initial / base);
+    else if (stored !== 1) apply(stored);
     root.hidden = false;
   }
 </script>
@@ -123,7 +141,9 @@ const unitLabel = formatYield(y).replace(/^\S+\s/, '');
   }
   input {
     width: 3.6em;
-    font: 600 0.95rem var(--sans);
+    min-height: 2.25rem;
+    /* 16px or more, or iOS zooms the page when you tap in. */
+    font: 600 max(16px, 0.95rem) var(--sans);
     color: var(--ink);
     text-align: center;
     border: 1px solid var(--line);
@@ -140,8 +160,10 @@ const unitLabel = formatYield(y).replace(/^\S+\s/, '');
     gap: 0.3rem;
   }
   button {
-    font: 500 0.82rem var(--sans);
+    font: 500 0.85rem var(--sans);
     color: var(--text);
+    min-width: 2.6rem;
+    min-height: 2.25rem;
     padding: 0.25em 0.75em;
     border: 1px solid var(--line);
     border-radius: 999px;
